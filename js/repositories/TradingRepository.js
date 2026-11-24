@@ -1,4 +1,5 @@
 import { ref, set, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { GAME_CONFIG } from '../config/gameConfig.js';
 
 /**
  * TradingRepository - Manages Realtime Database operations for trading orders,
@@ -58,10 +59,10 @@ export class TradingRepository {
         return;
       }
 
-      const portfolio = member.portfolio || { cash: 20000, stocks: {}, debt: { fixAccount: 0, bond10Y: 0, bond20Y: 0 } };
-      let cash = portfolio.cash ?? 20000;
+      const portfolio = member.portfolio || { cash: GAME_CONFIG.INITIAL_CASH, stocks: {}, debt: { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO } };
+      let cash = portfolio.cash ?? GAME_CONFIG.INITIAL_CASH;
       let currentStocks = { ...(portfolio.stocks || {}) };
-      let currentDebt = { ...(portfolio.debt || { fixAccount: 0, bond10Y: 0, bond20Y: 0 }) };
+      let currentDebt = { ...(portfolio.debt || { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO }) };
 
       const tradePrice = order.price || order.unitPrice || 0;
       const totalCost = (order.volume || 1) * tradePrice;
@@ -223,6 +224,134 @@ export class TradingRepository {
     return {
       success: rejectSuccess && result.committed,
       rejectedOrder
+    };
+  }
+
+  /**
+   * Atomically adjusts a single player's cash balance and optionally mirrors it to savedMembers
+   * and writes a notification timestamp entry inside one Realtime Database transaction.
+   */
+  async adjustPlayerCashWithTransaction(roomCode, playerUid, {
+    delta = 0,
+    minBalance = null,
+    notificationField = null,
+    notificationPayload = null
+  } = {}) {
+    if (!roomCode || !playerUid) return { success: false, failureReason: 'INVALID_PARAMS' };
+
+    const roomRef = this.getRoomRef(roomCode);
+    let txSuccess = false;
+    let failureReason = null;
+    let resultCash = null;
+    let observedCash = null;
+
+    const result = await runTransaction(roomRef, (currentData) => {
+      if (currentData === null) return currentData;
+
+      const member = currentData.members?.[playerUid];
+      if (!member) {
+        failureReason = 'MEMBER_NOT_FOUND';
+        return;
+      }
+
+      const portfolio = member.portfolio || { cash: GAME_CONFIG.INITIAL_CASH, stocks: {}, debt: { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO } };
+      const currentCash = portfolio.cash ?? GAME_CONFIG.INITIAL_CASH;
+      const newCash = currentCash + Number(delta || 0);
+
+      if (minBalance !== null && newCash < minBalance) {
+        failureReason = 'INSUFFICIENT_FUNDS';
+        observedCash = currentCash;
+        return;
+      }
+
+      member.portfolio = {
+        ...portfolio,
+        cash: newCash
+      };
+
+      if (member.sessionToken && currentData.savedMembers && currentData.savedMembers[member.sessionToken]) {
+        currentData.savedMembers[member.sessionToken].portfolio = {
+          ...(currentData.savedMembers[member.sessionToken].portfolio || {}),
+          cash: newCash
+        };
+      }
+
+      if (notificationField && notificationPayload) {
+        if (!currentData[notificationField]) {
+          currentData[notificationField] = {};
+        }
+        currentData[notificationField][playerUid] = notificationPayload;
+      }
+
+      currentData.lastActiveAt = Date.now();
+      txSuccess = true;
+      resultCash = newCash;
+      return currentData;
+    });
+
+    return {
+      success: txSuccess && result.committed,
+      failureReason,
+      newCash: resultCash,
+      currentCash: observedCash
+    };
+  }
+
+  /**
+   * Atomically applies bulk dividend payouts across multiple players in one transaction.
+   */
+  async payBulkDividendWithTransaction(roomCode, payoutsByUid = {}, timestamp = Date.now()) {
+    if (!roomCode) return { success: false, updatedCount: 0 };
+
+    const roomRef = this.getRoomRef(roomCode);
+    let updatedCount = 0;
+
+    const result = await runTransaction(roomRef, (currentData) => {
+      if (currentData === null) return currentData;
+
+      updatedCount = 0;
+      const members = currentData.members || {};
+
+      Object.entries(payoutsByUid || {}).forEach(([uid, amount]) => {
+        const numericAmount = Number(amount || 0);
+        const member = members[uid];
+        if (numericAmount > 0 && member) {
+          const portfolio = member.portfolio || { cash: GAME_CONFIG.INITIAL_CASH, stocks: {}, debt: { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO } };
+          const currentCash = portfolio.cash ?? GAME_CONFIG.INITIAL_CASH;
+          const newCash = currentCash + numericAmount;
+
+          member.portfolio = {
+            ...portfolio,
+            cash: newCash
+          };
+
+          if (member.sessionToken && currentData.savedMembers && currentData.savedMembers[member.sessionToken]) {
+            currentData.savedMembers[member.sessionToken].portfolio = {
+              ...(currentData.savedMembers[member.sessionToken].portfolio || {}),
+              cash: newCash
+            };
+          }
+
+          if (!currentData.lastDividendReceived) {
+            currentData.lastDividendReceived = {};
+          }
+          currentData.lastDividendReceived[uid] = {
+            amount: numericAmount,
+            timestamp
+          };
+          updatedCount++;
+        }
+      });
+
+      if (updatedCount === 0) return;
+
+      currentData.lastActiveAt = timestamp;
+      return currentData;
+    });
+
+    return {
+      success: updatedCount > 0 && result.committed,
+      updatedCount
     };
   }
 }

@@ -3,13 +3,15 @@ import { PortfolioRenderer } from './renderers/PortfolioRenderer.js';
 import { CardGridRenderer } from './renderers/CardGridRenderer.js';
 import { ModalsRenderer } from './renderers/ModalsRenderer.js';
 import { RoomQrModalRenderer } from './renderers/RoomQrModalRenderer.js';
+import { NavigationTabRenderer } from './renderers/NavigationTabRenderer.js';
+import { LobbyViewRenderer } from './renderers/LobbyViewRenderer.js';
 
 /**
- * MarketRenderer - Main Facade Renderer coordinating Canvas Charts, Portfolio UI, Stock Card Grid, and Modals modules.
+ * MarketRenderer - Main Facade Renderer coordinating Canvas Charts, Portfolio UI,
+ * Stock Card Grid, Navigation Tabs, Lobby View, and Modals modules.
  */
 export class MarketRenderer {
   constructor() {
-    this.activeTab = 'market';
     this.pageShell = document.querySelector('.page-shell');
     this.priceGrid = document.getElementById('priceGrid');
     this.sectorPills = document.getElementById('sectorPills');
@@ -20,7 +22,6 @@ export class MarketRenderer {
     this.resetBtn = document.getElementById('resetBtn');
     this.resetMarketBtn = document.getElementById('resetMarketBtn');
     this.resetRoomDataBtn = document.getElementById('resetRoomDataBtn');
-    this.stockChartCanvas = document.getElementById('stockChart');
     
     // Lobby Screen Elements
     this.lobbyScreen = document.getElementById('lobbyScreen');
@@ -28,6 +29,8 @@ export class MarketRenderer {
     this.roomCodeInput = document.getElementById('roomCodeInput');
     this.joinRoomBtn = document.getElementById('joinRoomBtn');
     this.lobbyCheckingIndicator = document.getElementById('lobbyCheckingIndicator');
+    this.appLoadingOverlay = document.getElementById('appLoadingOverlay');
+    this.appLoadingStatus = document.getElementById('appLoadingStatus');
 
     // Role & Room Controller Elements
     this.roleController = document.getElementById('roleController');
@@ -63,6 +66,17 @@ export class MarketRenderer {
     this.roomQrModalRenderer = new RoomQrModalRenderer();
     this.chartRenderer = new ChartRenderer(this);
     this.portfolioRenderer = new PortfolioRenderer();
+    this.navigationTabRenderer = new NavigationTabRenderer();
+    this.lobbyViewRenderer = new LobbyViewRenderer({
+      lobbyScreen: this.lobbyScreen,
+      pageShell: this.pageShell,
+      lobbyForm: this.lobbyForm,
+      roomCodeInput: this.roomCodeInput,
+      joinRoomBtn: this.joinRoomBtn,
+      lobbyCheckingIndicator: this.lobbyCheckingIndicator,
+      appLoadingOverlay: this.appLoadingOverlay,
+      appLoadingStatus: this.appLoadingStatus
+    });
     this.cardGridRenderer = new CardGridRenderer(
       this.priceGrid,
       this.sectorPills,
@@ -72,6 +86,13 @@ export class MarketRenderer {
       this.sortSectorBtn,
       this.modalsRenderer.confirmModal
     );
+  }
+
+  get activeTab() {
+    return this.navigationTabRenderer.activeTab;
+  }
+  set activeTab(val) {
+    this.navigationTabRenderer.activeTab = val;
   }
 
   // --- Getters for Modals & Dialog Elements (100% Backward Compatibility) ---
@@ -125,30 +146,29 @@ export class MarketRenderer {
   set onKickPlayerConfirmCallback(val) { this.modalsRenderer.onKickPlayerConfirmCallback = val; }
 
   showLobby() {
-    this.hidePlayerNameModal();
-    this.hideRoomQrModal();
-    if (this.portfolioRenderer) {
-      this.portfolioRenderer.resetAnimationState();
-    }
-    if (this.lobbyScreen) {
-      this.lobbyScreen.style.display = 'flex';
-      this.lobbyScreen.removeAttribute('aria-hidden');
-    }
-    if (this.pageShell) {
-      this.pageShell.style.display = 'none';
-      this.pageShell.setAttribute('aria-hidden', 'true');
-    }
+    this.lobbyViewRenderer.showLobby(() => {
+      this.hidePlayerNameModal();
+      this.hideRoomQrModal();
+      if (this.portfolioRenderer) {
+        this.portfolioRenderer.resetAnimationState();
+      }
+    });
+  }
+
+  setAppLoadingStatus(message) {
+    this.lobbyViewRenderer.setAppLoadingStatus(message);
+  }
+
+  showAppLoading(message = null) {
+    this.lobbyViewRenderer.showAppLoading(message);
+  }
+
+  hideAppLoading(fadeDurationMs) {
+    this.lobbyViewRenderer.hideAppLoading(fadeDurationMs);
   }
 
   showDashboard() {
-    if (this.lobbyScreen) {
-      this.lobbyScreen.style.display = 'none';
-      this.lobbyScreen.setAttribute('aria-hidden', 'true');
-    }
-    if (this.pageShell) {
-      this.pageShell.style.display = 'block';
-      this.pageShell.removeAttribute('aria-hidden');
-    }
+    this.lobbyViewRenderer.showDashboard();
   }
 
   /**
@@ -156,37 +176,7 @@ export class MarketRenderer {
    * @param {boolean} isChecking
    */
   setLobbyChecking(isChecking, customText = null) {
-    const form = this.lobbyForm;
-    const btn = this.joinRoomBtn;
-    const indicator = this.lobbyCheckingIndicator || (typeof document !== 'undefined' ? document.getElementById('lobbyCheckingIndicator') : null);
-
-    if (isChecking) {
-      if (form) form.classList.add('is-checking');
-      if (btn) {
-        btn.disabled = true;
-        btn.classList.add('is-checking');
-        btn.style.setProperty('visibility', 'hidden', 'important');
-      }
-      if (indicator) {
-        if (customText) {
-          const textSpan = indicator.querySelector('.checking-text');
-          if (textSpan) textSpan.textContent = customText;
-        }
-        indicator.style.setProperty('display', 'flex', 'important');
-      }
-    } else {
-      if (form) form.classList.remove('is-checking');
-      if (indicator) {
-        const textSpan = indicator.querySelector('.checking-text');
-        if (textSpan) textSpan.textContent = "CHECKING";
-        indicator.style.setProperty('display', 'none', 'important');
-      }
-      if (btn) {
-        btn.classList.remove('is-checking');
-        btn.style.removeProperty('visibility');
-        btn.disabled = false;
-      }
-    }
+    this.lobbyViewRenderer.setLobbyChecking(isChecking, customText);
   }
 
   updateRoomCodeDisplay(roomCode) {
@@ -210,123 +200,13 @@ export class MarketRenderer {
   }
 
   updateControlsVisibility(role, playerName, gameMode = 'advance') {
-    const isMaster = (role === 'game_master');
-    const isBasicMode = (gameMode === 'basic');
-    
-    if (this.userRoleBadge) {
-      const modeLabel = isBasicMode ? ' [BASIC]' : '';
-      this.userRoleBadge.textContent = (isMaster ? 'Game Master' : (playerName || 'Player_1')) + modeLabel;
-      if (isMaster) {
-        this.userRoleBadge.className = 'text-[10px] md:text-xs font-black tracking-widest uppercase text-red-400';
-        this.userRoleBadge.style.cursor = 'default';
-        this.userRoleBadge.removeAttribute('title');
-        if (this.editPlayerNameBtn) {
-          this.editPlayerNameBtn.style.display = 'none';
-        }
-      } else {
-        this.userRoleBadge.className = 'text-[10px] md:text-xs font-black tracking-widest uppercase text-emerald-400 hover:underline cursor-pointer';
-        this.userRoleBadge.title = 'คลิกเพื่อแก้ไขชื่อผู้เล่น';
-        if (this.editPlayerNameBtn) {
-          this.editPlayerNameBtn.style.display = 'inline-flex';
-        }
-      }
-    }
-
-    const cards = Array.from(this.priceGrid.querySelectorAll('.price-card'));
-    cards.forEach(card => {
-      const controls = card.querySelector('.card-controls');
-      if (controls) {
-        controls.style.display = isMaster ? 'flex' : 'none';
-      }
+    this.navigationTabRenderer.updateControlsVisibility(role, playerName, gameMode, {
+      userRoleBadge: this.userRoleBadge,
+      editPlayerNameBtn: this.editPlayerNameBtn,
+      priceGrid: this.priceGrid,
+      onHideRoomQr: () => this.hideRoomQrModal(),
+      onUpdateHistoryControls: (isMaster) => this.updateHistoryControlsUI(isMaster)
     });
-
-    const gmBatchControls = document.getElementById('gmBatchControls');
-    if (gmBatchControls) {
-      gmBatchControls.style.display = isMaster ? 'inline-flex' : 'none';
-    }
-
-    const roomQrBtn = document.getElementById('roomQrBtn');
-    if (roomQrBtn) {
-      roomQrBtn.style.display = isMaster ? 'inline-flex' : 'none';
-    }
-    if (!isMaster) this.hideRoomQrModal();
-
-    const gmDangerZone = document.querySelector('.danger-zone-section');
-    if (gmDangerZone) {
-      gmDangerZone.style.display = isMaster ? 'block' : 'none';
-    }
-
-    const playerDangerZone = document.getElementById('playerDangerZone');
-    if (playerDangerZone) {
-      playerDangerZone.style.display = (!isMaster) ? 'block' : 'none';
-    }
-
-    this.updateHistoryControlsUI(isMaster);
-
-    const mainNavTabs = document.getElementById('mainNavTabs');
-    const tabPortBtn = document.getElementById('tabPortBtn');
-    const tabMgmtBtn = document.getElementById('tabMgmtBtn');
-    const tradeWidget = document.querySelector('.trade-widget-section');
-    const marketTabContent = document.getElementById('marketTabContent');
-    const portTabContent = document.getElementById('portTabContent');
-    const mgmtTabContent = document.getElementById('mgmtTabContent');
-
-    if (isBasicMode) {
-      // Basic Mode: Hide ALL navigation tabs completely!
-      if (mainNavTabs) mainNavTabs.style.setProperty('display', 'none', 'important');
-      if (tradeWidget) tradeWidget.style.display = 'none';
-      if (portTabContent) portTabContent.style.display = 'none';
-      if (mgmtTabContent) mgmtTabContent.style.display = 'none';
-      if (marketTabContent) marketTabContent.style.display = 'block';
-    } else {
-      // Advance Mode: Show standard navigation tabs
-      if (mainNavTabs) mainNavTabs.style.setProperty('display', 'flex', 'important');
-      if (tradeWidget) tradeWidget.style.display = 'block';
-      if (role === 'game_master') {
-        if (tabPortBtn) tabPortBtn.style.display = 'none';
-        if (tabMgmtBtn) tabMgmtBtn.style.display = 'block';
-      } else {
-        if (tabPortBtn) tabPortBtn.style.display = 'block';
-        if (tabMgmtBtn) tabMgmtBtn.style.display = 'none';
-      }
-
-      const tabMarketBtn = document.getElementById('tabMarketBtn');
-
-      if (role === 'game_master' && this.activeTab === 'portfolio') {
-        this.activeTab = 'market';
-      } else if (role !== 'game_master' && this.activeTab === 'management') {
-        this.activeTab = 'market';
-      }
-
-      const activeClass = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-active transition-all uppercase tracking-wider";
-      const activeMgmtClass = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-active transition-all uppercase tracking-wider relative";
-      const inactiveClass = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider";
-      const inactiveMgmtClass = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider relative";
-
-      if (this.activeTab === 'management' && role === 'game_master') {
-        if (tabMarketBtn) tabMarketBtn.className = inactiveClass;
-        if (tabPortBtn) tabPortBtn.className = inactiveClass;
-        if (tabMgmtBtn) tabMgmtBtn.className = activeMgmtClass;
-        if (marketTabContent) marketTabContent.style.display = 'none';
-        if (portTabContent) portTabContent.style.display = 'none';
-        if (mgmtTabContent) mgmtTabContent.style.display = 'block';
-      } else if (this.activeTab === 'portfolio' && role !== 'game_master') {
-        if (tabMarketBtn) tabMarketBtn.className = inactiveClass;
-        if (tabPortBtn) tabPortBtn.className = activeClass;
-        if (tabMgmtBtn) tabMgmtBtn.className = inactiveMgmtClass;
-        if (marketTabContent) marketTabContent.style.display = 'none';
-        if (portTabContent) portTabContent.style.display = 'block';
-        if (mgmtTabContent) mgmtTabContent.style.display = 'none';
-      } else {
-        this.activeTab = 'market';
-        if (tabMarketBtn) tabMarketBtn.className = activeClass;
-        if (tabPortBtn) tabPortBtn.className = inactiveClass;
-        if (tabMgmtBtn) tabMgmtBtn.className = inactiveMgmtClass;
-        if (marketTabContent) marketTabContent.style.display = 'block';
-        if (portTabContent) portTabContent.style.display = 'none';
-        if (mgmtTabContent) mgmtTabContent.style.display = 'none';
-      }
-    }
   }
 
   updateSpectatorButtonUI(isSpectating) {
@@ -361,96 +241,18 @@ export class MarketRenderer {
   }
 
   bindTabEvents(onTabChange) {
-    const tabMarketBtn = document.getElementById('tabMarketBtn');
-    const tabPortBtn = document.getElementById('tabPortBtn');
-    const tabMgmtBtn = document.getElementById('tabMgmtBtn');
-    const marketTabContent = document.getElementById('marketTabContent');
-    const portTabContent = document.getElementById('portTabContent');
-    const mgmtTabContent = document.getElementById('mgmtTabContent');
-    
-    if (tabMarketBtn) {
-      tabMarketBtn.addEventListener('click', () => {
-        this.activeTab = 'market';
-        tabMarketBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-active transition-all uppercase tracking-wider";
-        if (tabPortBtn) tabPortBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider";
-        if (tabMgmtBtn) tabMgmtBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider relative";
-        
-        if (marketTabContent) marketTabContent.style.display = 'block';
-        if (portTabContent) portTabContent.style.display = 'none';
-        if (mgmtTabContent) mgmtTabContent.style.display = 'none';
-        this.chartRenderer.redrawOpenCharts(this.priceGrid);
-        if (onTabChange) onTabChange('market');
-      });
-    }
-
-    if (tabPortBtn) {
-      tabPortBtn.addEventListener('click', () => {
-        this.activeTab = 'portfolio';
-        tabPortBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-active transition-all uppercase tracking-wider";
-        if (tabMarketBtn) tabMarketBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider";
-        if (tabMgmtBtn) tabMgmtBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider relative";
-        
-        if (marketTabContent) marketTabContent.style.display = 'none';
-        if (portTabContent) portTabContent.style.display = 'block';
-        if (mgmtTabContent) mgmtTabContent.style.display = 'none';
-        if (onTabChange) onTabChange('portfolio');
-      });
-    }
-
-    if (tabMgmtBtn) {
-      tabMgmtBtn.addEventListener('click', () => {
-        this.activeTab = 'management';
-        tabMgmtBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-active transition-all uppercase tracking-wider relative";
-        if (tabMarketBtn) tabMarketBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider";
-        if (tabPortBtn) tabPortBtn.className = "w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold tab-inactive transition-all uppercase tracking-wider";
-        
-        if (marketTabContent) marketTabContent.style.display = 'none';
-        if (portTabContent) portTabContent.style.display = 'none';
-        if (mgmtTabContent) mgmtTabContent.style.display = 'block';
-        if (onTabChange) onTabChange('management');
-      });
-    }
+    this.navigationTabRenderer.bindTabEvents(onTabChange, () => {
+      this.chartRenderer.redrawOpenCharts(this.priceGrid);
+    });
   }
 
   // --- Lobby Helpers ---
   clearRoomCodeSlots() {
-    if (this.roomCodeInput) {
-      this.roomCodeInput.value = '';
-    }
-    const slotsContainer = document.getElementById('roomCodeSlots');
-    if (slotsContainer) {
-      slotsContainer.classList.remove('visible-slots');
-      slotsContainer.style.cssText = 'display: none !important; opacity: 0 !important;';
-      slotsContainer.querySelectorAll('.code-slot').forEach(slot => {
-        slot.textContent = '';
-        slot.classList.remove('filled', 'active-focus');
-      });
-    }
+    this.lobbyViewRenderer.clearRoomCodeSlots();
   }
 
   triggerShakeCodeBox() {
-    this.clearRoomCodeSlots();
-    if (this.roomCodeInput) {
-      this.roomCodeInput.focus();
-    }
-
-    const codeBox = document.querySelector('.lobby-code-box');
-    if (codeBox) {
-      const currentY = getComputedStyle(codeBox).getPropertyValue('--lobby-code-box-y').trim() || '-150px';
-      codeBox.animate([
-        { left: '0px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' },
-        { left: '-35px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 35px #ef4444)' },
-        { left: '35px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 40px #f87171)' },
-        { left: '-25px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 30px #ef4444)' },
-        { left: '25px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 25px #f87171)' },
-        { left: '-12px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 20px #ef4444)' },
-        { left: '12px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 15px #ef4444)' },
-        { left: '0px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' }
-      ], {
-        duration: 500,
-        easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)'
-      });
-    }
+    this.lobbyViewRenderer.triggerShakeCodeBox();
   }
 
   // --- Card Grid Delegations ---
@@ -518,8 +320,8 @@ export class MarketRenderer {
   updateGMPlayerSalaryUI(members, onPaySalary) { 
     this.portfolioRenderer.updateGMPlayerSalaryUI(this.gmPlayerSalaryBody, members, onPaySalary); 
   }
-  updateGMPlayerExpenseModalUI(members, onDeductExpense) {
-    this.portfolioRenderer.updateGMPlayerExpenseModalUI(this.financePlayerList, members, onDeductExpense);
+  updateGMPlayerExpenseModalUI(members, onSelectionChange, selectedUid = null) {
+    this.portfolioRenderer.updateGMPlayerExpenseModalUI(this.financePlayerList, members, onSelectionChange, selectedUid);
   }
   updateGMPlayerDividendUI(members, boardStocks = {}, masterStocks = {}, originalCards = [], onPayDividend = null) { 
     this.portfolioRenderer.updateGMPlayerDividendUI(this.gmPlayerDividendBody, members, boardStocks, masterStocks, originalCards, onPayDividend); 

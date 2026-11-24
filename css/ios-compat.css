@@ -1,0 +1,146 @@
+/* ==========================================================================
+   iOS / SAFARI / WEBKIT COMPATIBILITY STYLES (css/ios-compat.css)
+   รองรับ Safe Area, ป้องกัน Auto-Zoom, WebKit Prefixes, Modal Scroll และ Touch UX
+   ========================================================================== */
+
+/* 1. Viewport, Overscroll & Text Size Adjust */
+html,
+body {
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+/* 2. Touch Optimization & Tap Highlight Removal */
+button,
+a,
+[role="button"],
+input,
+select,
+textarea {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 3. Normalize Native iOS Form Control Appearance */
+input[type="text"],
+input[type="number"],
+input[type="search"],
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* 4. Prevent iOS Safari Auto-Zoom on Input Focus (requires >= 16px on iOS/Touch) */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="hidden"]),
+  select,
+  textarea,
+  .form-input {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type="hidden"]),
+  select,
+  textarea,
+  .form-input {
+    font-size: max(16px, 1rem) !important;
+  }
+}
+
+/* 5. Safe Area Insets (Notch / Dynamic Island / Home Indicator) */
+#lobbyScreen {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px) !important;
+  box-sizing: border-box !important;
+}
+
+body.has-iab-banner #lobbyScreen {
+  padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
+}
+
+.page-shell {
+  padding-top: calc(36px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(24px + env(safe-area-inset-left, 0px));
+  padding-right: calc(24px + env(safe-area-inset-right, 0px));
+  overscroll-behavior-y: contain;
+}
+
+@media (max-width: 640px) {
+  .page-shell {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(12px + env(safe-area-inset-left, 0px));
+    padding-right: calc(12px + env(safe-area-inset-right, 0px));
+  }
+}
+
+.iab-guide-banner {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+  padding-left: calc(14px + env(safe-area-inset-left, 0px)) !important;
+  padding-right: calc(14px + env(safe-area-inset-right, 0px)) !important;
+}
+
+/* 6. Sticky Navigation Fallback & WebKit Prefixes */
+#mainNavTabs {
+  position: -webkit-sticky;
+  position: sticky;
+}
+
+.modal {
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.custom-dropdown-options {
+  -webkit-backdrop-filter: blur(12px);
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.hero,
+.filter-container {
+  -webkit-backdrop-filter: none !important;
+}
+
+.gm-transfer-player-item,
+.kick-player-item,
+.custom-dropdown-selected,
+.buying-power-label,
+.lobby-checking-indicator {
+  -webkit-user-select: none;
+}
+
+.gm-transfer-player-list,
+.kick-player-list {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* 7. Modal Scrollability & Small-Screen Safety (iOS Virtual Keyboard / Landscape / 320px) */
+.apple-modal-overlay,
+.modal {
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.apple-modal-card {
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  min-width: 0 !important;
+}
+
+#financeModal .apple-modal-card {
+  min-width: 0 !important;
+  width: 100%;
+}

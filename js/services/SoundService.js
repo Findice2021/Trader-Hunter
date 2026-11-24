@@ -1,5 +1,6 @@
 /**
- * SoundService - Handles sound effects playback with audio caching, iOS unlocking, and error handling.
+ * SoundService - Handles sound effects playback with Web Audio API (primary on iOS/modern browsers),
+ * HTML5 Audio pool fallback, iOS user-activation unlocking, and error handling.
  */
 export class SoundService {
   constructor() {
@@ -13,82 +14,220 @@ export class SoundService {
     };
 
     this.audioPool = {};
+    this.audioBuffers = {};
+    this.bufferLoadingPromises = {};
+    this.audioCtx = null;
     this.isMuted = false;
     this.unlocked = false;
+    this._unlocking = false;
+    this._listenersBound = false;
 
-    // Pre-create a pool of 3 Audio instances per sound for overlapping
-    for (const key in this.soundPaths) {
-      this.audioPool[key] = {
-        instances: [],
-        currentIndex: 0
-      };
-      for (let i = 0; i < 3; i++) {
-        const audio = new Audio(this.soundPaths[key]);
-        audio.preload = 'auto';
-        this.audioPool[key].instances.push(audio);
+    // Pre-create a pool of 3 Audio instances per sound for overlapping / fallback
+    if (typeof Audio !== 'undefined') {
+      for (const key in this.soundPaths) {
+        this.audioPool[key] = {
+          instances: [],
+          currentIndex: 0
+        };
+        for (let i = 0; i < 3; i++) {
+          const audio = new Audio(this.soundPaths[key]);
+          audio.preload = 'auto';
+          audio.playsInline = true;
+          if (typeof audio.setAttribute === 'function') {
+            audio.setAttribute('playsinline', '');
+          }
+          this.audioPool[key].instances.push(audio);
+        }
       }
     }
 
-    // Bind interaction events to unlock audio on iOS (Autoplay Policy Bypass)
+    // Bind valid transient user activation events (touchend/pointerup/click/keydown — NOT touchstart)
     this._unlockHandler = this._unlockAudio.bind(this);
-    if (typeof document !== 'undefined') {
-      document.addEventListener('touchstart', this._unlockHandler, { once: true, capture: true });
-      document.addEventListener('click', this._unlockHandler, { once: true, capture: true });
+    this._bindUnlockListeners();
+  }
+
+  _bindUnlockListeners() {
+    if (this._listenersBound || typeof document === 'undefined') return;
+    this._listenersBound = true;
+    const events = ['touchend', 'pointerup', 'click', 'keydown'];
+    events.forEach((evt) => {
+      document.addEventListener(evt, this._unlockHandler, { capture: true, passive: true });
+    });
+  }
+
+  _removeUnlockListeners() {
+    if (!this._listenersBound || typeof document === 'undefined') return;
+    this._listenersBound = false;
+    const events = ['touchend', 'pointerup', 'click', 'keydown'];
+    events.forEach((evt) => {
+      document.removeEventListener(evt, this._unlockHandler, { capture: true });
+    });
+  }
+
+  _getAudioContext() {
+    if (this.audioCtx) return this.audioCtx;
+    if (typeof window === 'undefined') return null;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    try {
+      this.audioCtx = new AudioContextClass();
+    } catch (e) {
+      this.audioCtx = null;
+    }
+    return this.audioCtx;
+  }
+
+  _preloadAllBuffers() {
+    const ctx = this._getAudioContext();
+    if (!ctx || typeof fetch !== 'function') return;
+    for (const key in this.soundPaths) {
+      this._loadBuffer(key).catch(() => {});
     }
   }
 
-  _unlockAudio() {
-    if (this.unlocked) return;
-    this.unlocked = true;
-    
-    // Play and immediately pause all instances to unlock them in iOS Safari
-    for (const key in this.audioPool) {
-      const instances = this.audioPool[key].instances;
-      instances.forEach(audio => {
-        try {
-          const playPromise = audio.play();
-          audio.pause();
-          audio.currentTime = 0;
-          if (playPromise !== undefined) {
-            playPromise.catch(() => {}); // Catch AbortError caused by immediate pause
-          }
-        } catch (e) {
-          // Ignore
-        }
-      });
-    }
+  async _loadBuffer(key) {
+    if (this.audioBuffers[key]) return this.audioBuffers[key];
+    if (this.bufferLoadingPromises[key]) return this.bufferLoadingPromises[key];
 
-    if (typeof document !== 'undefined') {
-      document.removeEventListener('touchstart', this._unlockHandler, { capture: true });
-      document.removeEventListener('click', this._unlockHandler, { capture: true });
-    }
+    const ctx = this._getAudioContext();
+    const path = this.soundPaths[key];
+    if (!ctx || !path || typeof fetch !== 'function') return null;
+
+    this.bufferLoadingPromises[key] = (async () => {
+      try {
+        const res = await fetch(path);
+        if (!res.ok) return null;
+        const arrayBuffer = await res.arrayBuffer();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+        this.audioBuffers[key] = audioBuffer;
+        return audioBuffer;
+      } catch (e) {
+        return null;
+      } finally {
+        delete this.bufferLoadingPromises[key];
+      }
+    })();
+
+    return this.bufferLoadingPromises[key];
   }
 
-  /**
-   * Helper to safely play a sound from the pre-unlocked pool.
-   * @param {string} key - The key in this.soundPaths
-   */
-  playSound(key) {
-    if (this.isMuted) return;
-    const poolItem = this.audioPool[key];
-    if (!poolItem) return;
+  async _unlockAudio() {
+    if (this.unlocked || this._unlocking) return;
+    this._unlocking = true;
 
     try {
-      // Get next instance from the pool (round-robin)
+      let webAudioUnlocked = false;
+      const ctx = this._getAudioContext();
+
+      if (ctx) {
+        try {
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+          // Play a silent 1-sample buffer to fully unlock iOS WebKit audio hardware
+          const silentBuffer = ctx.createBuffer(1, 1, 22050);
+          const source = ctx.createBufferSource();
+          source.buffer = silentBuffer;
+          source.connect(ctx.destination);
+          source.start(0);
+          webAudioUnlocked = ctx.state === 'running';
+          if (webAudioUnlocked) {
+            this._preloadAllBuffers();
+          }
+        } catch (e) {
+          webAudioUnlocked = false;
+        }
+      }
+
+      // Also silently unlock fallback HTML5 Audio elements for browsers without Web Audio
+      let htmlAudioUnlocked = false;
+      const keys = Object.keys(this.audioPool);
+      for (const key of keys) {
+        const instances = this.audioPool[key].instances;
+        for (const audio of instances) {
+          try {
+            audio.muted = true;
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+              await playPromise;
+            }
+            audio.pause();
+            audio.currentTime = 0;
+            htmlAudioUnlocked = true;
+          } catch (e) {
+            // Keep trying remaining instances or rely on next user gesture
+          } finally {
+            audio.muted = false;
+          }
+        }
+      }
+
+      if (webAudioUnlocked || htmlAudioUnlocked) {
+        this.unlocked = true;
+        this._removeUnlockListeners();
+      }
+    } finally {
+      this._unlocking = false;
+    }
+  }
+
+  _playWithPool(key) {
+    const poolItem = this.audioPool[key];
+    if (!poolItem || !poolItem.instances.length) return;
+
+    try {
       const audio = poolItem.instances[poolItem.currentIndex];
       poolItem.currentIndex = (poolItem.currentIndex + 1) % poolItem.instances.length;
 
+      audio.muted = false;
       audio.currentTime = 0;
       const playPromise = audio.play();
       if (playPromise !== undefined) {
         playPromise.catch((err) => {
-          // Gracefully suppress autoplay policy or missing file errors
+          if (err && err.name === 'NotAllowedError') {
+            this.unlocked = false;
+            this._bindUnlockListeners();
+          }
           console.warn(`[SoundService] Could not play sound "${key}":`, err.message);
         });
       }
     } catch (err) {
       console.warn(`[SoundService] Audio error on "${key}":`, err);
     }
+  }
+
+  /**
+   * Helper to safely play a sound via Web Audio API or fallback HTML5 Audio pool.
+   * @param {string} key - The key in this.soundPaths
+   */
+  playSound(key) {
+    if (this.isMuted) return;
+    if (!this.soundPaths[key]) return;
+
+    const ctx = this._getAudioContext();
+    if (ctx) {
+      if (ctx.state === 'suspended') {
+        ctx.resume().catch(() => {});
+      }
+
+      const buffer = this.audioBuffers[key];
+      if (buffer && ctx.state === 'running') {
+        try {
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.start(0);
+          return;
+        } catch (e) {
+          // Fall through to HTML5 pool
+        }
+      } else {
+        // Trigger background decode for subsequent plays while playing immediately via pool
+        this._loadBuffer(key).catch(() => {});
+      }
+    }
+
+    this._playWithPool(key);
   }
 
   playApprove() {
@@ -115,4 +254,3 @@ export class SoundService {
     this.playSound('downPrice');
   }
 }
-

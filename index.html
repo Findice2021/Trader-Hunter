@@ -2,12 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0f19" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Trader Hunter" />
+  <meta name="format-detection" content="telephone=no" />
   <title>Findice Dashboard</title>
   <!-- SweetAlert2 for Premium UI Alert (Loaded before custom styles to allow clean overrides) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11.12.0/dist/sweetalert2.min.css">
-  <link rel="stylesheet" href="css/styles.css?v=20261028_01" />
-  <link rel="stylesheet" href="css/gm-transfer.css?v=20260920_02" />
+  <link rel="stylesheet" href="css/styles.css?v=20261124_02" />
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11.12.0/dist/sweetalert2.all.min.js"></script>
   <!-- qrcode-generator: draws the GM room-invite QR Code (js/renderers/RoomQrModalRenderer.js) -->
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js" integrity="sha512-ZDSPMa/JM1D+7kdg2x3BsruQ6T/JpJo3jWDWkCZsP+5yVyp1KfESqLI+7RqB5k24F7p2cV7i2YHh/890y6P6Sw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -26,6 +31,21 @@
   </script>
 </head>
 <body>
+  <!-- Fullscreen Boot Loading Overlay -->
+  <div id="appLoadingOverlay" class="app-loading-overlay" role="status" aria-live="polite" aria-busy="true">
+    <div class="app-loading-content">
+      <img src="Assets/UI_Lobby/Logo.png" class="app-loading-logo" alt="TRADER HUNTER" />
+      <div class="app-loading-status-row">
+        <svg class="app-loading-spinner" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle class="spinner-track" cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2.8"></circle>
+          <path class="spinner-head" d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"></path>
+        </svg>
+        <span id="appLoadingStatus" class="app-loading-text">กำลังโหลดทรัพยากรเกม...</span>
+      </div>
+      <p id="appLoadingSubtext" class="app-loading-subtext">กรุณารอสักครู่ ระบบกำลังเตรียมความพร้อม</p>
+    </div>
+  </div>
+
   <!-- Lobby / Code Entrance Screen -->
   <div id="lobbyScreen" class="flex flex-col justify-center items-center w-full h-full h-[100svh] h-[100dvh] relative overflow-hidden" style="background-image: url('Assets/UI_Lobby/BG.png'); background-size: cover; background-position: center bottom; background-repeat: no-repeat;">
     <!-- เนื้อหาหลัก (จัดวาง Logo, Character, Code Input, Join Button ตามแบบ IMG_1417.jpg) -->
@@ -45,7 +65,7 @@
         <!-- กรอบช่องกรอกรหัส CodeButton.png (หลอดขาว + วงกลมกุญแจสีเขียว) -->
         <div class="lobby-code-box relative flex items-center justify-start">
           <img src="Assets/UI_Lobby/CodeButton.png" class="lobby-code-btn-bg" alt="Code Frame" />
-          <input type="text" id="roomCodeInput" class="lobby-code-input" placeholder="ใส่รหัสโค้ดเกมของคุณที่นี่!" autocomplete="off" maxlength="6" pattern="[A-Za-z0-9]+" />
+          <input type="text" id="roomCodeInput" class="lobby-code-input" placeholder="ใส่รหัสโค้ดเกมของคุณที่นี่!" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="6" pattern="[A-Za-z0-9]+" />
           <div id="roomCodeSlots" class="lobby-code-slots">
             <span class="code-slot" data-index="0"></span>
             <span class="code-slot" data-index="1"></span>
@@ -1012,7 +1032,7 @@
           <button type="button" id="financeCustomBtn" class="finance-custom-btn">กรอกเอง</button>
         </div>
 
-        <input type="number" id="financeAmountInput" class="apple-modal-input w-full text-center text-red-400 font-bold text-xl" style="display: none;" placeholder="ระบุจำนวนเงิน..." min="0" />
+        <input type="number" id="financeAmountInput" class="apple-modal-input w-full text-center text-red-400 font-bold text-xl" style="display: none;" placeholder="ระบุจำนวนเงิน..." min="0" inputmode="numeric" pattern="[0-9]*" enterkeyhint="done" />
       </div>
 
       <div class="apple-modal-actions w-full">
@@ -1167,6 +1187,9 @@
           placeholder="ใส่ชื่อผู้เล่นของคุณ..." 
           maxlength="20"
           autocomplete="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="done"
         />
         <div id="playerNameErrorText" class="apple-modal-error" style="display: none;"></div>
       </div>
@@ -1202,6 +1225,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/app.js?v=20260920_03"></script>
+  <script type="module" src="js/app.js?v=20261124_02"></script>
 </body>
 </html>

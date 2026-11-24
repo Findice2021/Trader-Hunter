@@ -417,7 +417,9 @@ html, body {
 }
 
 @media (pointer: coarse) and (max-width: 768px), (pointer: coarse) and (max-height: 560px) {
-  #lobbyScreen.lobby-keyboard-active main,
+  #lobbyScreen.lobby-keyboard-active main {
+    transform: translateY(-55px) !important;
+  }
   #lobbyScreen:has(#lobbyForm:focus-within) main {
     transform: translateY(-55px) !important;
   }

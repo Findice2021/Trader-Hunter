@@ -29,17 +29,18 @@ export class LobbyController {
   /**
    * Binds the Lobby Form submission and input events.
    * @param {Function} onJoinSuccess - Callback invoked when room join/creation succeeds.
+   * @param {Object} [options] - Binding options (e.g., deferPrefill).
    */
-  bindLobbyEntrance(onJoinSuccess) {
+  bindLobbyEntrance(onJoinSuccess, options = {}) {
     // QR invite (?room=CODE): fill the code before bindInputEvents so the last-room prefill is skipped
     const inviteCode = RoomInviteService.consumeRoomCodeFromUrl();
     if (inviteCode && this.renderer.roomCodeInput) {
       this.renderer.roomCodeInput.value = inviteCode;
     }
 
-    this.inputHandler.bindInputEvents();
+    this.inputHandler.bindInputEvents(null, { deferPrefill: Boolean(options.deferPrefill) });
 
-    if (!this.renderer.lobbyForm) return;
+    if (!this.renderer.lobbyForm) return { inviteCode: inviteCode || null };
 
     const submitRoomCode = async () => {
       if (this.isSubmitting) return;
@@ -89,9 +90,14 @@ export class LobbyController {
       this.updateRoomCodeSlots(inviteCode, false);
       submitRoomCode();
     }
+
+    return { inviteCode: inviteCode || null };
   }
 
   // --- Backward Compatibility Proxies ---
+  async prefillLastActiveRoomCode(options = {}) {
+    return this.inputHandler.prefillLastActiveRoomCode(options);
+  }
   updateRoomCodeSlots(val = '', isFocused = null) {
     this.inputHandler.updateRoomCodeSlots(val, isFocused);
   }

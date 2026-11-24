@@ -43,7 +43,7 @@ html, body {
   background-size: cover !important;
   background-position: center bottom !important;
   background-repeat: no-repeat !important;
-  background-attachment: fixed !important;
+  background-attachment: scroll !important;
   color: var(--text-secondary-bright) !important;
   font-family: Inter, system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -145,12 +145,10 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .tab-inactive:hover {
-      color: var(--text-secondary-bright) !important;
-      background: rgba(255, 255, 255, 0.04) !important;
-    }
-}
+  .tab-inactive:hover {
+    color: var(--text-secondary-bright) !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+  }
 }
 
 /* 4. 🎛️ Flat Filter & Sort Container (60% Surface / 30% Off-White / 10% Blue Accent) */
@@ -178,14 +176,12 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .pill:hover {
-      background: var(--bg-dominant-hover) !important;
-      color: var(--text-secondary-bright) !important;
-      border-color: var(--accent-blue-primary) !important;
-      transform: none !important;
-    }
-}
+  .pill:hover {
+    background: var(--bg-dominant-hover) !important;
+    color: var(--text-secondary-bright) !important;
+    border-color: var(--accent-blue-primary) !important;
+    transform: none !important;
+  }
 }
 
 .pill.active {
@@ -203,13 +199,11 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .sort-toggle-btn:hover {
-      border-color: var(--accent-blue-primary) !important;
-      color: var(--text-secondary-bright) !important;
-      transform: none !important;
-    }
-}
+  .sort-toggle-btn:hover {
+    border-color: var(--accent-blue-primary) !important;
+    color: var(--text-secondary-bright) !important;
+    transform: none !important;
+  }
 }
 
 .sort-toggle-btn.active {
@@ -226,12 +220,10 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .sort-toggle-btn.reset-btn:hover {
-      background: rgba(239, 68, 68, 0.18) !important;
-      border-color: #ef4444 !important;
-    }
-}
+  .sort-toggle-btn.reset-btn:hover {
+    background: rgba(239, 68, 68, 0.18) !important;
+    border-color: #ef4444 !important;
+  }
 }
 
 .sort-toggle-btn.reset-btn:active,
@@ -319,13 +311,11 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .danger-zone-card:hover {
-      background: #050505 !important;
-      border-color: rgba(239, 68, 68, 0.85) !important;
-      box-shadow: 0 10px 36px rgba(0, 0, 0, 0.85), 0 0 28px rgba(239, 68, 68, 0.4) !important;
-    }
-}
+  .danger-zone-card:hover {
+    background: #050505 !important;
+    border-color: rgba(239, 68, 68, 0.85) !important;
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.85), 0 0 28px rgba(239, 68, 68, 0.4) !important;
+  }
 }
 
 .danger-zone-actions .danger-btn,
@@ -356,13 +346,11 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .danger-btn:hover {
-      background: #b91c1c !important;
-      transform: translateY(-1px) !important;
-      box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45) !important;
-    }
-}
+  .danger-btn:hover {
+    background: #b91c1c !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 20px rgba(220, 38, 38, 0.45) !important;
+  }
 }
 
 .danger-btn:active {
@@ -379,14 +367,12 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .danger-zone-actions .reset-room-btn:hover {
-      background: rgba(239, 68, 68, 0.28) !important;
-      border-color: rgba(239, 68, 68, 0.8) !important;
-      color: #ffffff !important;
-      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3) !important;
-    }
-}
+  .danger-zone-actions .reset-room-btn:hover {
+    background: rgba(239, 68, 68, 0.28) !important;
+    border-color: rgba(239, 68, 68, 0.8) !important;
+    color: #ffffff !important;
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.3) !important;
+  }
 }
 
 .danger-zone-actions .reset-room-btn:active {
@@ -401,13 +387,11 @@ body::-webkit-scrollbar {
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .transfer-gm-btn:hover {
-      background: #b45309 !important;
-      transform: translateY(-1px) !important;
-      box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45) !important;
-    }
-}
+  .transfer-gm-btn:hover {
+    background: #b45309 !important;
+    transform: translateY(-1px) !important;
+    box-shadow: 0 6px 20px rgba(217, 119, 6, 0.45) !important;
+  }
 }
 
 .transfer-gm-btn:active {

@@ -1,5 +1,6 @@
 import { GMHandoverService } from '../../services/GMHandoverService.js';
 import { PlayerKickService } from '../../services/PlayerKickService.js';
+import { validatePlayerName } from '../../utils/validationUtils.js';
 
 /**
  * RoomGovernanceController - Dedicated controller responsible for room membership lifecycle,
@@ -264,20 +265,12 @@ export class RoomGovernanceController {
     };
 
     const handleConfirm = async () => {
-      const raw = (input.value || '').trim();
-      if (!raw) {
-        this.renderer.showPlayerNameError("กรุณากรอกชื่อผู้เล่น");
+      const validation = validatePlayerName(input.value);
+      if (!validation.valid) {
+        this.renderer.showPlayerNameError(validation.error);
         return;
       }
-      if (raw.length < 1 || raw.length > 20) {
-        this.renderer.showPlayerNameError("ความยาวชื่อต้องอยู่ระหว่าง 1 - 20 ตัวอักษร");
-        return;
-      }
-      const upper = raw.toUpperCase();
-      if (upper === 'GM' || upper === 'GAME MASTER' || upper === 'GAME_MASTER') {
-        this.renderer.showPlayerNameError("สงวนสิทธิ์ห้ามใช้ชื่อ GM หรือ Game Master");
-        return;
-      }
+      const raw = validation.name;
       btnConfirm.disabled = true;
       btnConfirm.style.opacity = '0.6';
 

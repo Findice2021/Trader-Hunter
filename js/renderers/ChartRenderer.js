@@ -12,7 +12,7 @@ export class ChartRenderer {
     const rect = canvas.getBoundingClientRect();
     // Tab hidden (display:none) => width 0; resizing the canvas now would wipe it and leave it blank on return
     if (rect.width === 0) return;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
     canvas.width = rect.width * dpr;
     canvas.height = 145 * dpr;
     
@@ -256,6 +256,11 @@ export class ChartRenderer {
   }
 
   bindTimelineEvents(canvas, chartContainer, startPrice, beta) {
+    // Mobile Touch: Long-press / touch inspection removed to enable smooth, uninterrupted screen scrolling
+    canvas.style.touchAction = 'pan-y';
+    if (canvas.dataset.timelineBound === 'true') return;
+    canvas.dataset.timelineBound = 'true';
+
     const handleMove = (clientX) => {
       if (!canvas.chartData || !canvas.chartData.coords) return;
       const index = this.getClosestPointIndex(canvas, clientX);

@@ -3,9 +3,12 @@
  * บริการตรวจจับและจัดการ In-App Browser (LINE, Facebook, Instagram, Messenger)
  * ช่วยนำทางผู้ใช้ไปยังเบราว์เซอร์หลัก (Safari / Chrome) เพื่อความเสถียรสูงสุดในการเล่นเกม
  */
+import { ClipboardService } from './ClipboardService.js';
+import { escapeHtml } from '../utils/htmlUtils.js';
+
 export class InAppBrowserService {
   constructor() {
-    this.ua = typeof navigator !== 'undefined' ? (navigator.userAgent || navigator.vendor || window.opera || '') : '';
+    this.ua = typeof navigator !== 'undefined' ? (navigator.userAgent || navigator.vendor || (typeof window !== 'undefined' && window.opera) || '') : '';
     this.detection = this.detect();
   }
 
@@ -14,9 +17,10 @@ export class InAppBrowserService {
     const isLine = /Line/i.test(ua);
     const isFacebook = /FBAN|FBAV|FB_IAB/i.test(ua);
     const isInstagram = /Instagram/i.test(ua);
-    const isOtherIAB = /Twitter|BytedanceWebview|Snapchat|MicroMessenger/i.test(ua);
+    const isOtherIAB = /Twitter|BytedanceWebview|TikTok|Snapchat|MicroMessenger/i.test(ua);
     const isAndroid = /Android/i.test(ua);
-    const isIOS = /iPhone|iPad|iPod/i.test(ua);
+    const isIPadOS = /Macintosh/i.test(ua) && typeof navigator !== 'undefined' && navigator.maxTouchPoints > 1;
+    const isIOS = /iPhone|iPad|iPod/i.test(ua) || isIPadOS;
 
     let appName = '';
     if (isLine) appName = 'LINE';
@@ -85,11 +89,13 @@ export class InAppBrowserService {
     // สร้าง Intent URL สำหรับ Android Chrome
     const currentUrl = window.location.href;
     const chromeIntentUrl = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+    const safeAppName = escapeHtml(appName);
+    const safeChromeIntentUrl = escapeHtml(chromeIntentUrl);
 
     let actionBtnHtml = '';
     if (isAndroid) {
       actionBtnHtml = `
-        <a href="${chromeIntentUrl}" class="iab-btn-primary" id="iabOpenChromeBtn">
+        <a href="${safeChromeIntentUrl}" class="iab-btn-primary" id="iabOpenChromeBtn">
           เปิดใน Chrome
         </a>
       `;
@@ -110,7 +116,7 @@ export class InAppBrowserService {
         </div>
         <div class="iab-text-area">
           <div class="iab-title">
-            เปิดผ่าน ${appName}
+            เปิดผ่าน ${safeAppName}
           </div>
           <p class="iab-desc">
             ${isIOS 
@@ -136,25 +142,13 @@ export class InAppBrowserService {
     const copyBtn = document.getElementById('iabCopyLinkBtn');
     if (copyBtn) {
       copyBtn.addEventListener('click', async () => {
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(currentUrl);
-          } else {
-            // Fallback คัดลอกแบบ execCommand
-            const textarea = document.createElement('textarea');
-            textarea.value = currentUrl;
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-          }
+        const copied = await ClipboardService.copyText(currentUrl);
+        if (copied) {
           copyBtn.textContent = 'คัดลอกแล้ว! ✅';
           setTimeout(() => {
             if (copyBtn) copyBtn.textContent = 'คัดลอกลิงก์ 📋';
           }, 2500);
-        } catch (err) {
+        } else {
           copyBtn.textContent = 'คัดลอกไม่สำเร็จ ⚠️';
         }
       });

@@ -3,6 +3,10 @@
  * atomic Firebase room creation / transaction joining, and session lock registration.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { withTimeout } from '../../utils/asyncUtils.js';
+import { NETWORK_TIMEOUTS } from '../../config/apiConfig.js';
+import { GAME_CONFIG } from '../../config/gameConfig.js';
+
 export class RoomSetupService {
   constructor(state, renderer, firebaseService, sessionLockService = null, playerSessionService = null) {
     this.state = state;
@@ -13,13 +17,7 @@ export class RoomSetupService {
   }
 
   withTimeout(promise, timeoutMs, errorMessage) {
-    let timer;
-    const timeoutPromise = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error(errorMessage));
-      }, timeoutMs);
-    });
-    return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+    return withTimeout(promise, timeoutMs, errorMessage);
   }
 
   /**
@@ -42,8 +40,8 @@ export class RoomSetupService {
     // 1. Fetch Master Settings from Firestore
     const gameSetting = await this.withTimeout(
       this.firebaseService.getGameSetting(),
-      8000,
-      "หมดเวลาการดึงข้อมูลการตั้งค่าเกม (getGameSetting Timeout)"
+      NETWORK_TIMEOUTS.FIRESTORE_MS,
+      "หมดเวลาการเชื่อมต่อกับข้อมูลการตั้งค่าเกม (getGameSetting Timeout)"
     );
     this.state.setMasterStocks(gameSetting.stocks);
 
@@ -72,7 +70,7 @@ export class RoomSetupService {
       await this.firebaseService.createBoard(code, initialBoardStocks);
 
       // Create fresh room state with 3-hour expiration timestamp
-      const expiresAt = now + (3 * 60 * 60 * 1000);
+      const expiresAt = now + GAME_CONFIG.ROOM_TTL_MS;
       const initialMemberObj = {
         role: finalRole,
         displayName: finalDisplayName,

@@ -3,6 +3,8 @@
  * Role selection, Player Name entry, Game Mode selection, and Waiting for GM.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { validatePlayerName } from '../../utils/validationUtils.js';
+
 export class LobbyDialogCoordinator {
   constructor(renderer, firebaseService, state = null, playerSessionService = null) {
     this.renderer = renderer;
@@ -155,24 +157,12 @@ export class LobbyDialogCoordinator {
       };
 
       const handleConfirm = () => {
-        const raw = (input.value || '').trim();
-        if (!raw) {
-          this.renderer.showPlayerNameError("กรุณากรอกชื่อผู้เล่น");
+        const validation = validatePlayerName(input.value, existingNames);
+        if (!validation.valid) {
+          this.renderer.showPlayerNameError(validation.error);
           return;
         }
-        if (raw.length < 1 || raw.length > 20) {
-          this.renderer.showPlayerNameError("ความยาวชื่อต้องอยู่ระหว่าง 1 - 20 ตัวอักษร");
-          return;
-        }
-        const upper = raw.toUpperCase();
-        if (upper === 'GM' || upper === 'GAME MASTER' || upper === 'GAME_MASTER') {
-          this.renderer.showPlayerNameError("สงวนสิทธิ์ห้ามใช้ชื่อ GM หรือ Game Master");
-          return;
-        }
-        if (existingNames.has(raw)) {
-          this.renderer.showPlayerNameError(`ชื่อ "${raw}" มีผู้เล่นอื่นในห้องใช้อยู่แล้ว โปรดตั้งชื่ออื่น`);
-          return;
-        }
+        const raw = validation.name;
 
         cleanup();
         this.renderer.hidePlayerNameModal();

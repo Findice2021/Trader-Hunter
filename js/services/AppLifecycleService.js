@@ -12,6 +12,7 @@ export class AppLifecycleService {
     this.onEvicted = onEvicted;
     this.onRoomExpired = onRoomExpired;
     this.onResync = onResync;
+    this._isReverifying = false;
   }
 
   /**
@@ -74,22 +75,25 @@ export class AppLifecycleService {
 
     const handleReverify = async () => {
       const code = this.state.roomCode;
-      if (!code || this.state.role !== 'player') return;
-
-      // 1. Ensure Firebase connection is re-established immediately
-      if (typeof this.firebaseService.ensureConnection === 'function') {
-        this.firebaseService.ensureConnection();
-      }
-
-      let user = this.firebaseService.getCurrentUser();
-      if (!user) {
-        // Allow brief moment for auth token re-establishment after waking from device sleep
-        await new Promise(r => setTimeout(r, 350));
-        user = this.firebaseService.getCurrentUser();
-      }
-      const currentUid = user ? user.uid : null;
+      if (!code || this._isReverifying) return;
+      this._isReverifying = true;
 
       try {
+        // 1. Ensure Firebase connection is re-established immediately for both GM and Player after iOS sleep/app switch
+        if (typeof this.firebaseService.ensureConnection === 'function') {
+          this.firebaseService.ensureConnection();
+        }
+
+        if (this.state.role !== 'player') return;
+
+        let user = this.firebaseService.getCurrentUser();
+        if (!user) {
+          // Allow brief moment for auth token re-establishment after waking from device sleep
+          await new Promise(r => setTimeout(r, 350));
+          user = this.firebaseService.getCurrentUser();
+        }
+        const currentUid = user ? user.uid : null;
+
         const snap = await this.firebaseService.getRoomStateSnapshot(code);
         if (!snap || !snap.exists()) {
           // Room was deleted or wiped
@@ -130,6 +134,8 @@ export class AppLifecycleService {
         }
       } catch (e) {
         console.warn("[AppLifecycleService] Error during lifecycle room re-verification:", e);
+      } finally {
+        this._isReverifying = false;
       }
     };
 

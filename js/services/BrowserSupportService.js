@@ -7,6 +7,7 @@
  * ปฏิบัติตาม Single Responsibility Principle (SRP)
  */
 import { AlertModalService } from './AlertModalService.js';
+import { escapeHtml } from '../utils/htmlUtils.js';
 
 export class BrowserSupportService {
   /**
@@ -123,7 +124,7 @@ export class BrowserSupportService {
         z-index: 999999;
         background: #ef4444;
         color: #ffffff;
-        padding: 14px 20px;
+        padding: calc(14px + env(safe-area-inset-top, 0px)) 20px 14px;
         text-align: center;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-size: 13px;
@@ -131,7 +132,7 @@ export class BrowserSupportService {
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
       `;
       banner.innerHTML = `
-        <strong>⚠️ ${title}:</strong> ${message}
+        <strong>⚠️ ${escapeHtml(title)}:</strong> ${escapeHtml(message)}
       `;
       document.body.prepend(banner);
     } catch (e) {

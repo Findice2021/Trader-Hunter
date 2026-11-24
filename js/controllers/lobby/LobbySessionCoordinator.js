@@ -3,6 +3,10 @@
  * client IP detection, and returning player session recovery.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { withTimeout } from '../../utils/asyncUtils.js';
+import { NETWORK_TIMEOUTS } from '../../config/apiConfig.js';
+import { GAME_CONFIG } from '../../config/gameConfig.js';
+
 export class LobbySessionCoordinator {
   constructor(firebaseService, sessionLockService = null, playerSessionService = null) {
     this.firebaseService = firebaseService;
@@ -11,13 +15,7 @@ export class LobbySessionCoordinator {
   }
 
   withTimeout(promise, timeoutMs, errorMessage) {
-    let timer;
-    const timeoutPromise = new Promise((_, reject) => {
-      timer = setTimeout(() => {
-        reject(new Error(errorMessage));
-      }, timeoutMs);
-    });
-    return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+    return withTimeout(promise, timeoutMs, errorMessage);
   }
 
   /**
@@ -27,7 +25,7 @@ export class LobbySessionCoordinator {
     // 1. Verify if room is permitted in Firestore
     const isAllowed = await this.withTimeout(
       this.firebaseService.checkRoomExists(code),
-      8000,
+      NETWORK_TIMEOUTS.FIRESTORE_MS,
       "หมดเวลาการเชื่อมต่อกับเซิร์ฟเวอร์ (Firestore Timeout)"
     );
 
@@ -53,7 +51,7 @@ export class LobbySessionCoordinator {
 
     const roomSnapshot = await this.withTimeout(
       this.firebaseService.getRoomStateSnapshot(code),
-      8000,
+      NETWORK_TIMEOUTS.RTDB_MS,
       "หมดเวลาการเชื่อมต่อกับ Realtime Database"
     );
 
@@ -106,7 +104,7 @@ export class LobbySessionCoordinator {
 
     const members = roomData ? (roomData.members || {}) : {};
     const memberUids = Object.keys(members);
-    const maxPlayers = (roomData && roomData.roomSettings && roomData.roomSettings.maxPlayers) ? roomData.roomSettings.maxPlayers : 5;
+    const maxPlayers = (roomData && roomData.roomSettings && roomData.roomSettings.maxPlayers) ? roomData.roomSettings.maxPlayers : GAME_CONFIG.DEFAULT_MAX_PLAYERS;
 
     // Check persistent session token for returning player recovery
     const sessionToken = this.playerSessionService ? this.playerSessionService.getOrCreateSessionToken(code) : null;
@@ -133,7 +131,7 @@ export class LobbySessionCoordinator {
     const isReturning = Boolean(savedMember || (members && members[user?.uid]) || existingMemberByToken);
 
     if (!isReturning) {
-      const isCapacityOk = await this.firebaseService.checkServerCapacity(95);
+      const isCapacityOk = await this.firebaseService.checkServerCapacity(GAME_CONFIG.SERVER_MAX_CONNECTIONS);
       if (!isCapacityOk) {
         return {
           isAllowed: false,

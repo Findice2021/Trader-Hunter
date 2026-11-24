@@ -7,6 +7,7 @@ import {
   calculateResetStocks
 } from './services/MarketMathService.js';
 import { HistoryStateManager } from './services/HistoryStateManager.js';
+import { GAME_CONFIG } from './config/gameConfig.js';
 
 // Re-export for full backward compatibility across the codebase
 export { 
@@ -19,7 +20,8 @@ export {
 
 export class MarketState {
   constructor(cardElements) {
-    this.originalCards = cardElements;
+    this.originalCards = cardElements || [];
+    this.stockMetadata = this._extractStockMetadata(this.originalCards);
     this.selectedSectors = new Set();
     this.selectedSizes = new Set();
     this.sortStates = {
@@ -47,7 +49,7 @@ export class MarketState {
     
     // Player portfolio state
     this.portfolio = {
-      cash: 20000,
+      cash: GAME_CONFIG.INITIAL_CASH,
       stocks: {}
     };
     
@@ -57,7 +59,28 @@ export class MarketState {
     this.playerName = 'Player_1';
     
     // History Snapshot Manager (Extracted in Phase B)
-    this.historyManager = new HistoryStateManager(50);
+    this.historyManager = new HistoryStateManager(GAME_CONFIG.MAX_UNDO_HISTORY);
+  }
+
+  _extractStockMetadata(cardElements = []) {
+    const metadata = {};
+    (cardElements || []).forEach(card => {
+      if (!card || typeof card.querySelector !== 'function') return;
+      const titleEl = card.querySelector('.card-title');
+      const iconEl = card.querySelector('.card-icon');
+      const symbol = (titleEl ? titleEl.textContent : (iconEl ? iconEl.textContent : '')).trim();
+      if (!symbol) return;
+
+      const getAttr = (attr) => (typeof card.getAttribute === 'function' ? card.getAttribute(attr) : null);
+      metadata[symbol] = {
+        symbol,
+        sector: getAttr('data-sector') || '',
+        size: getAttr('data-size') || 'M',
+        beta: parseFloat(getAttr('data-beta')) || 1.0,
+        initialPrice: parseFloat(getAttr('data-price')) || 0
+      };
+    });
+    return metadata;
   }
 
   get undoStack() {
@@ -144,20 +167,13 @@ export class MarketState {
     return 0;
   }
 
-  // Get Beta value for a stock symbol from card dataset or default 1.0
+  // Get Beta value for a stock symbol from pre-extracted metadata or boardStocks (default 1.0)
   getStockBeta(symbol) {
     if (this.boardStocks[symbol] && this.boardStocks[symbol].beta !== undefined) {
       return parseFloat(this.boardStocks[symbol].beta) || 1.0;
     }
-    const card = this.originalCards.find(c => {
-      const titleEl = c.querySelector('.card-title');
-      const iconEl = c.querySelector('.card-icon');
-      const name = (titleEl ? titleEl.textContent : (iconEl ? iconEl.textContent : '')).trim();
-      return name === symbol;
-    });
-    if (card) {
-      const betaAttr = card.getAttribute('data-beta');
-      if (betaAttr) return parseFloat(betaAttr) || 1.0;
+    if (this.stockMetadata && this.stockMetadata[symbol]) {
+      return this.stockMetadata[symbol].beta;
     }
     return 1.0;
   }
@@ -170,15 +186,8 @@ export class MarketState {
     if (this.masterStocks && this.masterStocks[symbol] && this.masterStocks[symbol].size) {
       return this.masterStocks[symbol].size;
     }
-    const card = this.originalCards.find(c => {
-      const titleEl = c.querySelector('.card-title');
-      const iconEl = c.querySelector('.card-icon');
-      const name = (titleEl ? titleEl.textContent : (iconEl ? iconEl.textContent : '')).trim();
-      return name === symbol;
-    });
-    if (card) {
-      const sizeAttr = card.getAttribute('data-size');
-      if (sizeAttr) return sizeAttr;
+    if (this.stockMetadata && this.stockMetadata[symbol]) {
+      return this.stockMetadata[symbol].size;
     }
     return 'M';
   }
@@ -401,23 +410,6 @@ export class MarketState {
     return filtered;
   }
 
-  static calculateBetaColor(beta) {
-    let hue = 0;
-    if (beta <= 0) {
-      hue = 140; // Green
-    } else if (beta < 1) {
-      hue = 140 - beta * 95; // Green -> Yellow
-    } else if (beta < 2) {
-      hue = 45 - (beta - 1) * 45; // Yellow -> Red
-    } else {
-      hue = 0; // Red
-    }
-    return {
-      color: `hsl(${hue}, 95%, 65%)`,
-      shadow: `0 0 8px hsl(${hue}, 95%, 65%, 0.3)`
-    };
-  }
-
   getChartMetrics(symbol, currentPrice) {
     const history = this.priceHistory[symbol] || [currentPrice];
     const initialPrice = history[0];
@@ -441,16 +433,16 @@ export class MarketState {
         this.portfolio = null;
       } else if (memberData.portfolio) {
         this.portfolio = {
-          cash: memberData.portfolio.cash ?? 20000,
+          cash: memberData.portfolio.cash ?? GAME_CONFIG.INITIAL_CASH,
           stocks: memberData.portfolio.stocks ?? {},
-          debt: memberData.portfolio.debt ?? { fixAccount: 0, bond10Y: 0, bond20Y: 0 }
+          debt: memberData.portfolio.debt ?? { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO }
         };
       }
     } else {
       this.portfolio = {
-        cash: 20000,
+        cash: GAME_CONFIG.INITIAL_CASH,
         stocks: {},
-        debt: { fixAccount: 0, bond10Y: 0, bond20Y: 0 }
+        debt: { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO }
       };
     }
   }
@@ -508,9 +500,9 @@ export class MarketState {
     this.isSpectating = false;
     this.boardStocks = {};
     this.portfolio = {
-      cash: 20000,
+      cash: GAME_CONFIG.INITIAL_CASH,
       stocks: {},
-      debt: { fixAccount: 0, bond10Y: 0, bond20Y: 0 }
+      debt: { ...GAME_CONFIG.DEFAULT_DEBT_PORTFOLIO }
     };
     this.pendingOrders = {};
     this.priceHistory = {};

@@ -1,6 +1,7 @@
 import { TradeService } from '../services/TradeService.js';
 import { NumberAnimationService } from '../services/NumberAnimationService.js';
 import { ManagementTablesRenderer } from './ManagementTablesRenderer.js';
+import { escapeHtml } from '../utils/htmlUtils.js';
 
 /**
  * PortfolioRenderer - Manages Player Portfolio Assets Table, PnL Summaries,
@@ -34,8 +35,8 @@ export class PortfolioRenderer {
     this.managementTablesRenderer.updateGMPlayerSalaryUI(gmPlayerSalaryBody, members, onPaySalary);
   }
 
-  updateGMPlayerExpenseModalUI(financePlayerList, members, onDeductExpense) {
-    this.managementTablesRenderer.updateGMPlayerExpenseModalUI(financePlayerList, members, onDeductExpense);
+  updateGMPlayerExpenseModalUI(financePlayerList, members, onSelectionChange, selectedUid = null) {
+    this.managementTablesRenderer.updateGMPlayerExpenseModalUI(financePlayerList, members, onSelectionChange, selectedUid);
   }
 
   updateGMPlayerDividendUI(gmPlayerDividendBody, members, boardStocks = {}, masterStocks = {}, originalCards = [], onPayDividend = null) {
@@ -120,13 +121,14 @@ export class PortfolioRenderer {
         const pnlColorClass = pnl > 0 ? 'text-positive' : pnl < 0 ? 'text-negative' : 'text-white';
         const sign = pnl >= 0 ? '+' : '';
         const details = stockDetails[symbol] || { icon: '', sector: '' };
+        const safeSymbol = escapeHtml(symbol);
         
         html += `
           <tr class="hover:bg-gray-900 transition-colors">
             <td class="p-3 text-left table-col-left">
               <div class="flex items-center gap-2">
-                <img src="${details.icon}" class="w-5 h-5 object-contain flex-shrink-0" alt="${symbol}">
-                <div class="font-bold text-white text-sm sm:text-base">${symbol}</div>
+                <img src="${details.icon}" class="w-5 h-5 object-contain flex-shrink-0" alt="${safeSymbol}">
+                <div class="font-bold text-white text-sm sm:text-base">${safeSymbol}</div>
               </div>
             </td>
             <td class="font-extrabold text-blue-400 font-mono text-sm sm:text-base text-center table-col-center">${holding.volume.toLocaleString('en-US')}</td>
@@ -172,10 +174,13 @@ export class PortfolioRenderer {
         actionColor = 'text-redeem font-bold';
       }
       
+      const safeOrderType = escapeHtml(order.type);
+      const safeOrderSymbol = escapeHtml(order.symbol);
+
       html += `
         <tr class="hover:bg-gray-900 transition-colors">
-          <td class="${actionColor} align-middle text-left table-col-left">${order.type}</td>
-          <td class="font-bold text-white align-middle text-left table-col-left">${order.symbol}</td>
+          <td class="${actionColor} align-middle text-left table-col-left">${safeOrderType}</td>
+          <td class="font-bold text-white align-middle text-left table-col-left">${safeOrderSymbol}</td>
           <td class="align-middle text-center table-col-center font-mono">${orderPrice.toLocaleString('en-US')}</td>
           <td class="align-middle text-center table-col-center">
             <span class="text-yellow-400 font-bold text-[11px] uppercase tracking-wider">

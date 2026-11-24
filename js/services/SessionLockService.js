@@ -2,6 +2,8 @@
  * SessionLockService - Manages single-active-tab & IP lock per machine.
  * Automatically kicks older tabs/sessions when a new tab joins the room on the same machine/IP.
  */
+import { API_ENDPOINTS, NETWORK_TIMEOUTS } from '../config/apiConfig.js';
+
 export class SessionLockService {
   constructor() {
     this.sessionId = (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
@@ -77,8 +79,8 @@ export class SessionLockService {
     if (this.clientIp) return this.clientIp;
     try {
       const res = await Promise.race([
-        fetch('https://api.ipify.org?format=json').then(r => r.json()),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('IP fetch timeout')), 2500))
+        fetch(API_ENDPOINTS.PUBLIC_IP).then(r => r.json()),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('IP fetch timeout')), NETWORK_TIMEOUTS.PUBLIC_IP_MS))
       ]);
       if (res && res.ip) {
         this.clientIp = String(res.ip).trim();

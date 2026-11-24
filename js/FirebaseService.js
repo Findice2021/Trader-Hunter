@@ -3,28 +3,23 @@ import { getAuth, signInAnonymously, setPersistence, inMemoryPersistence } from 
 import { getFirestore, doc, getDoc } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 import { getDatabase } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 
+import { FIREBASE_CONFIG } from './config/apiConfig.js';
 import { BoardRepository } from './repositories/BoardRepository.js';
 import { RoomRepository } from './repositories/RoomRepository.js';
+import { RoomMaintenanceRepository } from './repositories/RoomMaintenanceRepository.js';
+import { SessionRegistryRepository } from './repositories/SessionRegistryRepository.js';
 import { TradingRepository } from './repositories/TradingRepository.js';
 import { GovernanceRepository } from './repositories/GovernanceRepository.js';
 
 /**
  * FirebaseService - Unified Gateway Facade for Firebase Auth, Firestore, and Realtime Database domains.
- * Delegates domain operations to specialized repositories (BoardRepository, RoomRepository, TradingRepository, GovernanceRepository).
+ * Delegates domain operations to specialized repositories (BoardRepository, RoomRepository,
+ * RoomMaintenanceRepository, SessionRegistryRepository, TradingRepository, GovernanceRepository).
  * Adheres to Single Responsibility Principle (SRP).
  */
 export class FirebaseService {
   constructor() {
-    this.config = {
-      apiKey: "AIzaSyDDd8sy4BhNsYshAzcWaAOwdpX6NkXDSU8",
-      authDomain: "findice-5e064.firebaseapp.com",
-      databaseURL: "https://findice-5e064-default-rtdb.asia-southeast1.firebasedatabase.app",
-      projectId: "findice-5e064",
-      storageBucket: "findice-5e064.appspot.com",
-      messagingSenderId: "134132059445",
-      appId: "1:134132059445:web:291101d57d139ec72e907c",
-      measurementId: "G-VYRDV7MJ92"
-    };
+    this.config = FIREBASE_CONFIG;
     
     this.app = null;
     this.auth = null;
@@ -32,9 +27,11 @@ export class FirebaseService {
     this.realtimeDb = null;
     this.currentUser = null;
 
-    // Specialized Domain Repositories (Extracted in Phase 5)
+    // Specialized Domain Repositories (Extracted in Phase 5 & Phase 2.1)
     this.boardRepo = new BoardRepository(this);
     this.roomRepo = new RoomRepository(this);
+    this.roomMaintenanceRepo = new RoomMaintenanceRepository(this);
+    this.sessionRegistryRepo = new SessionRegistryRepository(this);
     this.tradingRepo = new TradingRepository(this);
     this.governanceRepo = new GovernanceRepository(this);
   }
@@ -119,28 +116,30 @@ export class FirebaseService {
   async restoreRoomMembersSnapshot(roomCode, snapshotMembers) { await this.roomRepo.restoreRoomMembersSnapshot(roomCode, snapshotMembers); }
   async setMemberOnlineStatus(roomCode, userId, isOnline) { await this.roomRepo.setMemberOnlineStatus(roomCode, userId, isOnline); }
   configureDisconnectCleanup(roomCode, userId, isGM = false) { this.roomRepo.configureDisconnectCleanup(roomCode, userId, isGM); }
-  async saveMemberSnapshot(roomCode, sessionToken, data) { await this.roomRepo.saveMemberSnapshot(roomCode, sessionToken, data); }
-  async getMemberSnapshot(roomCode, sessionToken) { return await this.roomRepo.getMemberSnapshot(roomCode, sessionToken); }
-  async deleteRoomData(roomCode) { await this.roomRepo.deleteRoomData(roomCode); }
-  async setRoomExpirationIndex(roomCode, expiresAt) { await this.roomRepo.setRoomExpirationIndex(roomCode, expiresAt); }
-  async garbageCollectExpiredRooms() { await this.roomRepo.garbageCollectExpiredRooms(); }
-  async checkServerCapacity(maxConns) { return await this.roomRepo.checkServerCapacity(maxConns); }
-  registerGlobalPresence() { this.roomRepo.registerGlobalPresence(); }
+  async saveMemberSnapshot(roomCode, sessionToken, data) { await this.sessionRegistryRepo.saveMemberSnapshot(roomCode, sessionToken, data); }
+  async getMemberSnapshot(roomCode, sessionToken) { return await this.sessionRegistryRepo.getMemberSnapshot(roomCode, sessionToken); }
+  async deleteRoomData(roomCode) { await this.roomMaintenanceRepo.deleteRoomData(roomCode); }
+  async setRoomExpirationIndex(roomCode, expiresAt) { await this.roomMaintenanceRepo.setRoomExpirationIndex(roomCode, expiresAt); }
+  async garbageCollectExpiredRooms() { await this.roomMaintenanceRepo.garbageCollectExpiredRooms(); }
+  async checkServerCapacity(maxConns) { return await this.roomMaintenanceRepo.checkServerCapacity(maxConns); }
+  registerGlobalPresence() { this.roomMaintenanceRepo.registerGlobalPresence(); }
   async removeMemberFromRoom(roomCode, userId) { await this.roomRepo.removeMemberFromRoom(roomCode, userId); }
   async joinRoomWithTransaction(roomCode, userObj, clientIp = 'unknown') { return await this.roomRepo.joinRoomWithTransaction(roomCode, userObj, clientIp); }
   async resetRoomWithKickAll(roomCode, resetStocks) { await this.roomRepo.resetRoomWithKickAll(roomCode, resetStocks); }
-  async checkMemberExists(roomCode, userId) { return await this.roomRepo.checkMemberExists(roomCode, userId); }
-  async verifyPlayerExistsOnServer(roomCode, userId, sessionToken = null) { return await this.roomRepo.verifyPlayerExistsOnServer(roomCode, userId, sessionToken); }
-  async registerUserSession(roomCode, userId, sessionId) { await this.roomRepo.registerUserSession(roomCode, userId, sessionId); }
-  listenToUserSession(roomCode, userId, callback) { return this.roomRepo.listenToUserSession(roomCode, userId, callback); }
-  async registerIpSession(roomCode, sanitizedIp, sessionId, userId) { await this.roomRepo.registerIpSession(roomCode, sanitizedIp, sessionId, userId); }
-  listenToIpSession(roomCode, sanitizedIp, callback) { return this.roomRepo.listenToIpSession(roomCode, sanitizedIp, callback); }
+  async checkMemberExists(roomCode, userId) { return await this.sessionRegistryRepo.checkMemberExists(roomCode, userId); }
+  async verifyPlayerExistsOnServer(roomCode, userId, sessionToken = null) { return await this.sessionRegistryRepo.verifyPlayerExistsOnServer(roomCode, userId, sessionToken); }
+  async registerUserSession(roomCode, userId, sessionId) { await this.sessionRegistryRepo.registerUserSession(roomCode, userId, sessionId); }
+  listenToUserSession(roomCode, userId, callback) { return this.sessionRegistryRepo.listenToUserSession(roomCode, userId, callback); }
+  async registerIpSession(roomCode, sanitizedIp, sessionId, userId) { await this.sessionRegistryRepo.registerIpSession(roomCode, sanitizedIp, sessionId, userId); }
+  listenToIpSession(roomCode, sanitizedIp, callback) { return this.sessionRegistryRepo.listenToIpSession(roomCode, sanitizedIp, callback); }
 
   // --- Trading Domain Delegations (TradingRepository) ---
   async setPendingOrders(roomCode, pendingOrders) { await this.tradingRepo.setPendingOrders(roomCode, pendingOrders); }
   async addPendingOrder(roomCode, orderId, orderData) { await this.tradingRepo.addPendingOrder(roomCode, orderId, orderData); }
   async approveOrderWithTransaction(roomCode, orderId, debtInstrumentsConfig = {}) { return await this.tradingRepo.approveOrderWithTransaction(roomCode, orderId, debtInstrumentsConfig); }
   async rejectOrderWithTransaction(roomCode, orderId) { return await this.tradingRepo.rejectOrderWithTransaction(roomCode, orderId); }
+  async adjustPlayerCashWithTransaction(roomCode, playerUid, options) { return await this.tradingRepo.adjustPlayerCashWithTransaction(roomCode, playerUid, options); }
+  async payBulkDividendWithTransaction(roomCode, payoutsByUid, timestamp = Date.now()) { return await this.tradingRepo.payBulkDividendWithTransaction(roomCode, payoutsByUid, timestamp); }
 
   // --- Governance Domain Delegations (GovernanceRepository) ---
   async triggerGMTransfer(roomCode) { await this.governanceRepo.triggerGMTransfer(roomCode); }

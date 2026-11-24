@@ -32,7 +32,10 @@ export class DragScrollService {
       el.dataset.scrollInitialized = 'true';
 
       // If user previously scrolled in this session, start hidden while idle
-      const isScrolled = (typeof sessionStorage !== 'undefined') && sessionStorage.getItem(cfg.key) === 'true';
+      let isScrolled = false;
+      try {
+        isScrolled = (typeof sessionStorage !== 'undefined') && sessionStorage.getItem(cfg.key) === 'true';
+      } catch (e) {}
       if (isScrolled) {
         el.classList.add('scrolled-hidden');
       }
@@ -49,9 +52,11 @@ export class DragScrollService {
 
         // Wait 800ms after scrolling stops before smoothly hiding
         scrollDebounceTimer = setTimeout(() => {
-          if (typeof sessionStorage !== 'undefined') {
-            sessionStorage.setItem(cfg.key, 'true');
-          }
+          try {
+            if (typeof sessionStorage !== 'undefined') {
+              sessionStorage.setItem(cfg.key, 'true');
+            }
+          } catch (e) {}
           el.classList.add('scrolled-hidden');
         }, 800);
       };

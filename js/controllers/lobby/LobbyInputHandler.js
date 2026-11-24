@@ -12,7 +12,7 @@ export class LobbyInputHandler {
   /**
    * Binds input normalization, focus/blur styling, viewport resize, and click focus.
    */
-  bindInputEvents(onTriggerSubmit = null) {
+  bindInputEvents(onTriggerSubmit = null, options = {}) {
     const input = this.renderer.roomCodeInput;
     if (!input) return;
 
@@ -53,6 +53,13 @@ export class LobbyInputHandler {
       this.updateRoomCodeSlots(input.value, false);
       const lobbyScreen = document.getElementById('lobbyScreen');
       if (lobbyScreen) lobbyScreen.classList.remove('lobby-keyboard-active');
+      if (typeof window !== 'undefined') {
+        setTimeout(() => {
+          if (document.activeElement !== input) {
+            window.scrollTo(0, 0);
+          }
+        }, 100);
+      }
     });
 
     // 4. Click codeBox to focus
@@ -79,8 +86,8 @@ export class LobbyInputHandler {
       });
     }
 
-    // 6. Pre-fill last active room code if available with animated checking indicator
-    if (this.playerSessionService) {
+    // 6. Pre-fill last active room code if available (can be deferred to boot orchestrator)
+    if (this.playerSessionService && !options.deferPrefill) {
       this.prefillLastActiveRoomCode();
     }
 
@@ -100,32 +107,40 @@ export class LobbyInputHandler {
   }
 
   /**
-   * Pre-fills last active room code if available, displaying the animated Checking... indicator
+   * Pre-fills last active room code if available, displaying optional loading/checking status
    * so the user visually sees that the system is actively retrieving and populating their prior session.
    */
-  async prefillLastActiveRoomCode() {
-    if (!this.playerSessionService) return;
+  async prefillLastActiveRoomCode(options = {}) {
+    const { showLobbyChecking = true, delayMs = 450, onStatus = null } = options;
+    if (!this.playerSessionService) return null;
     const input = this.renderer.roomCodeInput;
-    if (!input || input.value) return;
+    if (!input || input.value) return null;
 
     const lastCode = this.playerSessionService.getLastActiveRoomCode();
-    if (!lastCode) return;
+    if (!lastCode) return null;
+
+    if (typeof onStatus === 'function') {
+      onStatus('กำลังดึงรหัสห้องเดิม...');
+    }
 
     // Show animated Checking... indicator while retrieving and setting up old room code
-    if (typeof this.renderer.setLobbyChecking === 'function') {
+    if (showLobbyChecking && typeof this.renderer.setLobbyChecking === 'function') {
       this.renderer.setLobbyChecking(true);
     }
 
     try {
       // Brief smooth transition to visually signify checking/retrieval is occurring
-      await new Promise(resolve => setTimeout(resolve, 450));
+      if (delayMs > 0) {
+        await new Promise(resolve => setTimeout(resolve, delayMs));
+      }
 
       if (!input.value) {
         input.value = lastCode;
-        this.updateRoomCodeSlots(lastCode);
+        this.updateRoomCodeSlots(lastCode, false);
       }
+      return lastCode;
     } finally {
-      if (typeof this.renderer.setLobbyChecking === 'function') {
+      if (showLobbyChecking && typeof this.renderer.setLobbyChecking === 'function') {
         this.renderer.setLobbyChecking(false);
       }
     }

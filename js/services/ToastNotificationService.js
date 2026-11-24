@@ -2,6 +2,8 @@
  * ToastNotificationService - Dedicated notification service for Apple-style Dynamic Island toasts.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { escapeHtml } from '../utils/htmlUtils.js';
+
 export class ToastNotificationService {
   /**
    * Displays an Apple-style Dynamic Island Toast with icon, glow, and auto-dismissal.
@@ -18,7 +20,7 @@ export class ToastNotificationService {
     if (!container) {
       container = document.createElement('div');
       container.id = 'toastContainer';
-      container.style.cssText = 'position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 999999; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: 100%; max-width: 380px; padding: 0 16px;';
+      container.style.cssText = 'position: fixed; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 999999; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; width: 100%; max-width: 380px; padding: 0 16px;';
       document.body.appendChild(container);
     }
 
@@ -60,6 +62,9 @@ export class ToastNotificationService {
       opacity: 0;
     `;
 
+    const safeTitle = escapeHtml(title);
+    const safeMessage = escapeHtml(message);
+
     toast.style.cssText = appleContainerStyle;
     toast.innerHTML = `
       <div style="display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: ${glowColor}18; border: 1px solid ${glowColor}40; flex-shrink: 0;">
@@ -67,9 +72,9 @@ export class ToastNotificationService {
       </div>
       <div style="display: flex; flex-direction: column; min-width: 0; flex: 1;">
         <div style="display: flex; align-items: center; gap: 6px;">
-          <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: ${titleColor}; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${title}</span>
+          <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: ${titleColor}; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${safeTitle}</span>
         </div>
-        <span style="font-size: 11px; font-weight: 500; color: rgba(235, 235, 245, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${message}</span>
+        <span style="font-size: 11px; font-weight: 500; color: rgba(235, 235, 245, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${safeMessage}</span>
       </div>
       <button class="toast-close-btn" style="background: rgba(255, 255, 255, 0.08); border: none; color: rgba(235, 235, 245, 0.6); font-size: 14px; font-weight: bold; cursor: pointer; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0; transition: background 0.2s;">&times;</button>
     `;

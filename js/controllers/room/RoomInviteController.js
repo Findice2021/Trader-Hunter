@@ -1,4 +1,5 @@
 import { RoomInviteService } from '../../services/RoomInviteService.js';
+import { ClipboardService } from '../../services/ClipboardService.js';
 
 /**
  * RoomInviteController - Binds the GM "Invite with QR Code" button, builds the invite link,
@@ -26,10 +27,10 @@ export class RoomInviteController {
   }
 
   async copyInviteLink(inviteUrl) {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
+    const copied = await ClipboardService.copyText(inviteUrl);
+    if (copied) {
       this.renderer.showTopToast("LINK COPIED", "คัดลอกลิงก์เชิญเข้าห้องเรียบร้อยแล้ว", "success");
-    } catch (e) {
+    } else {
       // Clipboard API needs a secure context / permission; the link stays visible in the modal for manual copy
       this.renderer.showTopToast("COPY FAILED", "คัดลอกอัตโนมัติไม่ได้ กรุณาแตะค้างที่ลิงก์เพื่อคัดลอกเอง", "warning");
     }

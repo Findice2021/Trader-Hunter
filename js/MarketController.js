@@ -1,12 +1,11 @@
 import { LobbyController } from './controllers/LobbyController.js';
 import { TradeController } from './controllers/TradeController.js';
 import { MarketBoardController } from './controllers/MarketBoardController.js';
+import { FinanceModalController } from './controllers/trade/FinanceModalController.js';
 import { TradeService } from './services/TradeService.js';
 import { SessionLockService } from './services/SessionLockService.js';
 import { SoundService } from './services/SoundService.js';
 import { PlayerSessionService } from './services/PlayerSessionService.js';
-import { GMHandoverService } from './services/GMHandoverService.js';
-import { PlayerKickService } from './services/PlayerKickService.js';
 import { BoardSyncHandler } from './controllers/sync/BoardSyncHandler.js';
 import { RoomSyncHandler } from './controllers/sync/RoomSyncHandler.js';
 import { AppLifecycleService } from './services/AppLifecycleService.js';
@@ -38,6 +37,11 @@ export class MarketController {
     this.lobbyController = new LobbyController(state, renderer, firebaseService, this.sessionLockService, this.playerSessionService);
     this.tradeController = new TradeController(state, renderer, firebaseService);
     this.marketBoardController = new MarketBoardController(state, renderer, firebaseService, this, this.playerSessionService);
+    this.financeModalController = new FinanceModalController({
+      renderer: this.renderer,
+      tradeController: this.tradeController,
+      onRefreshManagement: () => this.refreshManagementView()
+    });
 
     // Room Governance Controller (Extracted in Phase C)
     this.roomGovernanceController = new RoomGovernanceController({
@@ -136,6 +140,7 @@ export class MarketController {
   }
 
   async init() {
+    this.renderer.setAppLoadingStatus?.('กำลังเตรียมหน้าล็อบบี้...');
     this.renderer.ensureViewGraphButtons();
     this.renderer.applyBetaColors(this.state.originalCards);
     this.renderer.showLobby();
@@ -149,9 +154,12 @@ export class MarketController {
     // Fire and forget garbage collection on app load
     this.firebaseService.garbageCollectExpiredRooms().catch(e => console.warn(e));
 
-    this.lobbyController.bindLobbyEntrance((code) => {
-      this.activateBoardRealtimeListener();
-    });
+    const { inviteCode } = this.lobbyController.bindLobbyEntrance(
+      (code) => {
+        this.activateBoardRealtimeListener();
+      },
+      { deferPrefill: true }
+    ) || {};
 
     // 2. Bind Market Board Operations
     this.marketBoardController.bindSectorFilter();
@@ -172,148 +180,7 @@ export class MarketController {
       });
     }
 
-    if (this.renderer.openFinanceModalBtn) {
-      this.renderer.openFinanceModalBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.renderer.financeModal.style.display = 'flex';
-        this.renderer.financeModal.classList.add('show');
-      });
-    }
-
-    if (this.renderer.closeFinanceModalBtn) {
-      this.renderer.closeFinanceModalBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        this.renderer.financeModal.classList.remove('show');
-        this.renderer.financeModal.style.display = 'none';
-        
-        // Reset state
-        this.renderer.portfolioRenderer.managementTablesRenderer.selectedFinancePlayerUid = null;
-        if (this.renderer.financeAmountContainer) this.renderer.financeAmountContainer.style.display = 'none';
-        if (this.renderer.financeAmountInput) this.renderer.financeAmountInput.value = '';
-        if (this.renderer.confirmFinanceModalBtn) {
-          this.renderer.confirmFinanceModalBtn.disabled = true;
-          this.renderer.confirmFinanceModalBtn.style.opacity = '0.5';
-          this.renderer.confirmFinanceModalBtn.style.cursor = 'not-allowed';
-        }
-        
-        // Re-render to clear selection styling
-        this.refreshManagementView();
-      });
-    }
-
-    if (this.renderer.confirmFinanceModalBtn) {
-      this.renderer.confirmFinanceModalBtn.addEventListener('click', async (e) => {
-        e.preventDefault();
-        const selectedUid = this.renderer.portfolioRenderer.managementTablesRenderer.selectedFinancePlayerUid;
-        const amountStr = this.renderer.financeAmountInput.value;
-        const amount = parseInt(amountStr, 10);
-        
-        if (selectedUid && !isNaN(amount) && amount > 0) {
-          this.renderer.confirmFinanceModalBtn.disabled = true;
-          this.renderer.confirmFinanceModalBtn.textContent = 'กำลังหักเงิน...';
-          
-          await this.tradeController.deductPlayerExpense(selectedUid, amount);
-          
-                    // Reset after success
-          this.renderer.financeAmountInput.value = '';
-          this.renderer.confirmFinanceModalBtn.textContent = 'ยืนยัน';
-          this.renderer.confirmFinanceModalBtn.disabled = true;
-          this.renderer.confirmFinanceModalBtn.style.opacity = '0.5';
-          this.renderer.confirmFinanceModalBtn.style.cursor = 'not-allowed';
-          if (this.renderer.financeAmountContainer) this.renderer.financeAmountContainer.style.display = 'none';
-          this.renderer.portfolioRenderer.managementTablesRenderer.selectedFinancePlayerUid = null;
-          
-          // Trigger a re-render to clear selection UI
-          this.refreshManagementView();
-
-          // Close modal automatically
-          if (this.renderer.financeModal) {
-            this.renderer.financeModal.classList.remove('show');
-            this.renderer.financeModal.style.display = 'none';
-          }
-        }
-      });
-    }
-
-    // Setup preset buttons for finance modal
-    if (this.renderer.financePresetBtns) {
-      this.renderer.financePresetBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.preventDefault();
-          // Reset all buttons visual state
-          this.renderer.financePresetBtns.forEach(b => {
-            b.classList.remove('active-preset');
-          });
-          if (this.renderer.financeCustomBtn) {
-            this.renderer.financeCustomBtn.classList.remove('active-custom');
-          }
-          
-          // Highlight clicked button
-          btn.classList.add('active-preset');
-          
-          // Hide custom input and set value
-          if (this.renderer.financeAmountInput) {
-            this.renderer.financeAmountInput.style.display = 'none';
-            this.renderer.financeAmountInput.value = btn.getAttribute('data-amount');
-          }
-          
-          // Enable confirm button
-          if (this.renderer.confirmFinanceModalBtn) {
-            this.renderer.confirmFinanceModalBtn.disabled = false;
-            this.renderer.confirmFinanceModalBtn.style.opacity = '1';
-            this.renderer.confirmFinanceModalBtn.style.cursor = 'pointer';
-          }
-        });
-      });
-    }
-
-    if (this.renderer.financeCustomBtn) {
-      this.renderer.financeCustomBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        // Reset preset buttons visual state
-        if (this.renderer.financePresetBtns) {
-          this.renderer.financePresetBtns.forEach(b => {
-            b.classList.remove('active-preset');
-          });
-        }
-        
-        // Highlight custom button
-        this.renderer.financeCustomBtn.classList.add('active-custom');
-        
-        // Show and clear custom input
-        if (this.renderer.financeAmountInput) {
-          this.renderer.financeAmountInput.style.display = 'block';
-          this.renderer.financeAmountInput.value = '';
-          this.renderer.financeAmountInput.focus();
-        }
-        
-        // Disable confirm button until they type
-        if (this.renderer.confirmFinanceModalBtn) {
-          this.renderer.confirmFinanceModalBtn.disabled = true;
-          this.renderer.confirmFinanceModalBtn.style.opacity = '0.5';
-          this.renderer.confirmFinanceModalBtn.style.cursor = 'not-allowed';
-        }
-      });
-    }
-
-    // Amount input typing validation for custom amount
-    if (this.renderer.financeAmountInput) {
-      this.renderer.financeAmountInput.addEventListener('input', (e) => {
-        const val = parseInt(e.target.value, 10);
-        const confirmBtn = this.renderer.confirmFinanceModalBtn;
-        if (confirmBtn) {
-          if (!isNaN(val) && val > 0) {
-            confirmBtn.disabled = false;
-            confirmBtn.style.opacity = '1';
-            confirmBtn.style.cursor = 'pointer';
-          } else {
-            confirmBtn.disabled = true;
-            confirmBtn.style.opacity = '0.5';
-            confirmBtn.style.cursor = 'not-allowed';
-          }
-        }
-      });
-    }
+    this.financeModalController.bind();
 
     // 3. Tab Navigation & Trade Form Events
     this.renderer.bindTabEvents(async (tab) => {
@@ -342,7 +209,18 @@ export class MarketController {
     this.appLifecycleService.bindGlobalProtectionEvents();
     this.appLifecycleService.bindLifecycleReverificationEvents();
 
-    // 4. Auto-reconnect to active room session if returning from browser/machine restart
+    // 4. Prefill previous room code during boot overlay or update QR invite status
+    if (inviteCode) {
+      this.renderer.setAppLoadingStatus?.('กำลังเข้าสู่ห้องเกมจากลิงก์เชิญ...');
+    } else {
+      await this.lobbyController.prefillLastActiveRoomCode({
+        showLobbyChecking: false,
+        delayMs: 250,
+        onStatus: (msg) => this.renderer.setAppLoadingStatus?.(msg)
+      });
+    }
+
+    // 5. Auto-reconnect to active room session if returning from browser/machine restart
     await this.checkAndAutoReconnect();
   }
 
@@ -351,14 +229,19 @@ export class MarketController {
    */
   async checkAndAutoReconnect() {
     if (!this.playerSessionService) return false;
+    if (this.renderer.roomCodeInput && this.renderer.roomCodeInput.value) return false;
+
     const lastRoomCode = this.playerSessionService.getLastActiveRoomCode();
     if (!lastRoomCode) return false;
 
     const session = this.playerSessionService.getRoomSession(lastRoomCode);
     if (!session || !session.sessionToken) return false;
 
+    if (this.renderer.roomCodeInput) {
+      this.renderer.roomCodeInput.value = lastRoomCode;
+    }
     if (this.lobbyController && this.lobbyController.updateRoomCodeSlots) {
-      this.lobbyController.updateRoomCodeSlots(lastRoomCode);
+      this.lobbyController.updateRoomCodeSlots(lastRoomCode, false);
     }
     return false;
   }
@@ -531,9 +414,8 @@ export class MarketController {
     );
     this.renderer.updateGMPlayerExpenseModalUI(
       roomData.members,
-      async (playerUid, amount) => {
-        await this.tradeController.deductPlayerExpense(playerUid, amount);
-      }
+      (uid, meta) => this.financeModalController.handlePlayerSelection(uid, meta),
+      this.financeModalController.selectedPlayerUid
     );
     this.renderer.updateGMPlayerDividendUI(
       roomData.members,

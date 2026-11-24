@@ -1,4 +1,5 @@
 import { TradeService } from '../services/TradeService.js';
+import { escapeHtml } from '../utils/htmlUtils.js';
 
 /**
  * ManagementTablesRenderer - Dedicated renderer responsible for GM Management tab tables
@@ -65,12 +66,17 @@ export class ManagementTablesRenderer {
         actionColor = 'text-redeem font-bold';
       }
       
+      const safeOrderId = escapeHtml(order.id);
+      const safeUsername = escapeHtml(order.username || 'Player');
+      const safeType = escapeHtml(order.type);
+      const safeSymbol = escapeHtml(order.symbol);
+
       html += `
-        <tr class="border-b border-gray-800 hover:bg-gray-850" data-order-id="${order.id}">
+        <tr class="border-b border-gray-800 hover:bg-gray-850" data-order-id="${safeOrderId}">
           <td class="p-3 text-center align-middle table-col-center"><div class="flex items-center justify-center gap-2 h-full"><button class="gm-approve-btn">Approve</button><button class="gm-reject-btn">Reject</button></div></td>
-          <td class="p-3 font-semibold text-white align-middle text-left table-col-left">${order.username}</td>
-          <td class="p-3 ${actionColor} align-middle text-left table-col-left">${order.type}</td>
-          <td class="p-3 font-bold text-yellow-500 align-middle text-left table-col-left">${order.symbol}</td>
+          <td class="p-3 font-semibold text-white align-middle text-left table-col-left">${safeUsername}</td>
+          <td class="p-3 ${actionColor} align-middle text-left table-col-left">${safeType}</td>
+          <td class="p-3 font-bold text-yellow-500 align-middle text-left table-col-left">${safeSymbol}</td>
           <td class="p-3 align-middle text-center table-col-center font-mono">${(order.volume || 1).toLocaleString('en-US')}</td>
           <td class="p-3 text-gray-400 align-middle text-center table-col-center font-mono">${formattedProposedPrice}</td>
         </tr>
@@ -124,11 +130,13 @@ export class ManagementTablesRenderer {
     memberList.forEach(([uid, member]) => {
       const cash = member.portfolio?.cash ?? 20000;
       const formattedCash = cash.toLocaleString('en-US');
+      const safeUid = escapeHtml(uid);
+      const safeName = escapeHtml(member.displayName || 'Player');
 
       html += `
-        <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${uid}">
-          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-salary-btn" data-uid="${uid}" title="Pay 10,000 Salary">Salary 10,000</button></div></td>
-          <td class="p-3 font-semibold text-white align-middle text-center"><div class="flex items-center justify-center">${(member.online !== false) ? `<span style=\"display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #10b981; margin-right: 8px;\" title=\"Online\"></span>` : `<span style=\"display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #ef4444; margin-right: 8px;\" title=\"Offline\"></span>`}${member.displayName || 'Player'}</div></td>
+        <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${safeUid}">
+          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-salary-btn" data-uid="${safeUid}" title="Pay 10,000 Salary">Salary 10,000</button></div></td>
+          <td class="p-3 font-semibold text-white align-middle text-center"><div class="flex items-center justify-center">${(member.online !== false) ? `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #10b981; margin-right: 8px;" title="Online"></span>` : `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #ef4444; margin-right: 8px;" title="Offline"></span>`}${safeName}</div></td>
           <td class="p-3 text-emerald-400 font-semibold align-middle text-center font-mono">${formattedCash}</td>
         </tr>
       `;
@@ -149,7 +157,7 @@ export class ManagementTablesRenderer {
     });
   }
 
-  updateGMPlayerExpenseModalUI(financePlayerList, members, onDeductExpense = null) {
+  updateGMPlayerExpenseModalUI(financePlayerList, members, onSelectionChange = null, selectedUid = null) {
     if (!financePlayerList) return;
 
     const memberList = Object.entries(members || {}).filter(([uid, member]) => {
@@ -167,14 +175,16 @@ export class ManagementTablesRenderer {
     }
 
     // Preserve selection
-    let currentSelectedUid = this.selectedFinancePlayerUid || null;
+    const hasCallback = typeof onSelectionChange === 'function';
+    let currentSelectedUid = selectedUid !== null ? selectedUid : (this.selectedFinancePlayerUid || null);
     let selectedUserStillExists = false;
     financePlayerList.innerHTML = '';
 
     memberList.forEach(([uid, member]) => {
       const cash = member.portfolio?.cash ?? 20000;
       const formattedCash = cash.toLocaleString('en-US');
-      const initial = (member.displayName || 'P').charAt(0).toUpperCase();
+      const safeInitial = escapeHtml((member.displayName || 'P').charAt(0).toUpperCase());
+      const safeName = escapeHtml(member.displayName || 'Player');
 
       const item = document.createElement('div');
       item.className = 'kick-player-item';
@@ -186,9 +196,9 @@ export class ManagementTablesRenderer {
 
       item.innerHTML = `
         <div class="kick-player-info">
-          <div class="kick-player-avatar">${initial}</div>
+          <div class="kick-player-avatar">${safeInitial}</div>
           <div>
-            <div class="kick-player-name">${member.displayName || 'Player'}</div>
+            <div class="kick-player-name">${safeName}</div>
             <div class="kick-player-stats">Cash: ${formattedCash}</div>
           </div>
         </div>
@@ -196,15 +206,17 @@ export class ManagementTablesRenderer {
       `;
 
       item.addEventListener('click', () => {
+        if (hasCallback) {
+          onSelectionChange(uid, { item, financePlayerList });
+          return;
+        }
         const amountContainer = document.getElementById('financeAmountContainer');
         const confirmBtn = document.getElementById('confirmFinanceModalBtn');
         const amountInput = document.getElementById('financeAmountInput');
 
         if (this.selectedFinancePlayerUid === uid) {
-          // Deselect
           financePlayerList.querySelectorAll('.kick-player-item').forEach(el => el.classList.remove('selected'));
           this.selectedFinancePlayerUid = null;
-          
           if (amountContainer) amountContainer.style.display = 'none';
           if (confirmBtn) {
             confirmBtn.disabled = true;
@@ -212,22 +224,13 @@ export class ManagementTablesRenderer {
             confirmBtn.style.cursor = 'not-allowed';
           }
         } else {
-          // Select
           financePlayerList.querySelectorAll('.kick-player-item').forEach(el => el.classList.remove('selected'));
           item.classList.add('selected');
           this.selectedFinancePlayerUid = uid;
-          
           if (amountContainer) amountContainer.style.display = 'block';
-          
-          // Reset preset buttons and hide input
-          const presetBtns = document.querySelectorAll('.finance-preset-btn');
-          presetBtns.forEach(b => {
-            b.classList.remove('active-preset');
-          });
+          document.querySelectorAll('.finance-preset-btn').forEach(b => b.classList.remove('active-preset'));
           const customBtn = document.getElementById('financeCustomBtn');
-          if (customBtn) {
-            customBtn.classList.remove('active-custom');
-          }
+          if (customBtn) customBtn.classList.remove('active-custom');
           if (amountInput) {
             amountInput.style.display = 'none';
             amountInput.value = '';
@@ -245,6 +248,10 @@ export class ManagementTablesRenderer {
 
     // If the selected user left the room, hide the input and disable button
     if (currentSelectedUid && !selectedUserStillExists) {
+      if (hasCallback) {
+        onSelectionChange(null, { cleared: true, financePlayerList });
+        return;
+      }
       this.selectedFinancePlayerUid = null;
       const amountContainer = document.getElementById('financeAmountContainer');
       const confirmBtn = document.getElementById('confirmFinanceModalBtn');
@@ -255,9 +262,6 @@ export class ManagementTablesRenderer {
         confirmBtn.style.cursor = 'not-allowed';
       }
     }
-
-    // We don't bind the confirm button here because it would bind multiple times per render.
-    // It should be bound once in MarketController or wherever modals are initialized.
   }
 
   /**
@@ -315,11 +319,13 @@ export class ManagementTablesRenderer {
       const hasDividend = dividendData.totalDividend > 0;
       const dividendBtnState = hasDividend ? '' : 'opacity-40';
       const formattedDividend = dividendData.totalDividend.toLocaleString('en-US');
+      const safeUid = escapeHtml(uid);
+      const safeName = escapeHtml(member.displayName || 'Player');
 
       html += `
-        <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${uid}">
-          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-dividend-btn" ${dividendBtnState}" data-uid="${uid}" title="Pay ${formattedDividend} Dividend">Dividend ${formattedDividend}</button></div></td>
-          <td class="p-3 font-semibold text-white align-middle text-center">${member.displayName || 'Player'}</td>
+        <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${safeUid}">
+          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-dividend-btn ${dividendBtnState}" data-uid="${safeUid}" title="Pay ${formattedDividend} Dividend">Dividend ${formattedDividend}</button></div></td>
+          <td class="p-3 font-semibold text-white align-middle text-center">${safeName}</td>
           <td class="p-3 align-middle text-center">${holdingsSummaryText}</td>
         </tr>
       `;
@@ -378,11 +384,13 @@ export class ManagementTablesRenderer {
       const hasInterest = debtInterestData.totalInterest > 0;
       const interestBtnState = hasInterest ? '' : 'opacity-40';
       const formattedInterest = debtInterestData.totalInterest.toLocaleString('en-US');
+      const safeUid = escapeHtml(uid);
+      const safeName = escapeHtml(member.displayName || 'Player');
 
       html += `
-        <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${uid}">
-          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-debt-interest-btn" ${interestBtnState}" data-uid="${uid}" title="Pay ${formattedInterest} Interest">Interest ${formattedInterest}</button></div></td>
-          <td class="p-3 font-semibold text-white align-middle text-center">${member.displayName || 'Player'}</td>
+        <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${safeUid}">
+          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-debt-interest-btn ${interestBtnState}" data-uid="${safeUid}" title="Pay ${formattedInterest} Interest">Interest ${formattedInterest}</button></div></td>
+          <td class="p-3 font-semibold text-white align-middle text-center">${safeName}</td>
           <td class="p-3 align-middle text-center">${debtHoldingsText}</td>
         </tr>
       `;

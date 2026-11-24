@@ -1,4 +1,5 @@
 import { TradeService, DEBT_INSTRUMENTS } from '../../services/TradeService.js';
+import { GAME_CONFIG } from '../../config/gameConfig.js';
 
 /**
  * GMManagementHandler - Handles GM actions: Order Approval/Rejection, Salary, Dividend, & Debt Interest.
@@ -8,6 +9,34 @@ export class GMManagementHandler {
     this.state = state;
     this.renderer = renderer;
     this.firebaseService = firebaseService;
+  }
+
+  async _loadPlayerMember(playerUid) {
+    const roomSnapshot = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
+    const roomData = roomSnapshot ? roomSnapshot.val() : null;
+    const player = roomData?.members?.[playerUid];
+    if (!player) {
+      this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
+      return null;
+    }
+    return {
+      roomData,
+      player,
+      playerName: player.displayName || 'Player'
+    };
+  }
+
+  _handleCashTxResult(txRes, playerName, fallbackErrorMsg) {
+    if (txRes && txRes.success) return true;
+    if (txRes && txRes.failureReason === 'MEMBER_NOT_FOUND') {
+      this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
+    } else if (txRes && txRes.failureReason === 'INSUFFICIENT_FUNDS') {
+      const currentCash = txRes.currentCash ?? 0;
+      this.renderer.showErrorAlert("Insufficient Funds", `ผู้เล่น "${playerName}" มีเงินสดไม่เพียงพอ (มีอยู่: ${currentCash.toLocaleString()} บาท)`);
+    } else {
+      this.renderer.showErrorAlert("Error", fallbackErrorMsg);
+    }
+    return false;
   }
 
   async captureUndoSnapshot() {
@@ -118,60 +147,36 @@ export class GMManagementHandler {
 
   async payPlayerSalary(playerUid) {
     try {
-      const roomSnapshot = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const roomData = roomSnapshot ? roomSnapshot.val() : null;
+      const target = await this._loadPlayerMember(playerUid);
+      if (!target) return;
+      const { playerName } = target;
+      const salaryAmount = GAME_CONFIG.DEFAULT_SALARY;
 
-      if (!roomData || !roomData.members || !roomData.members[playerUid]) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const player = roomData.members[playerUid];
-      const playerName = player.displayName || 'Player';
-
-            const confirmResult = await this.renderer.showConfirmAlert(
+      const confirmResult = await this.renderer.showConfirmAlert(
         "Confirm Salary Payment",
-        `คุณต้องการจ่ายเงินเดือน 10,000 บาท ให้กับผู้เล่น "${playerName}" ใช่หรือไม่?`,
+        `คุณต้องการจ่ายเงินเดือน ${salaryAmount.toLocaleString('en-US')} บาท ให้กับผู้เล่น "${playerName}" ใช่หรือไม่?`,
         "YES",
         "NO"
       );
 
       if (!confirmResult || !confirmResult.isConfirmed) return;
 
-
       await this.captureUndoSnapshot();
 
-      // Fetch fresh snapshot to avoid race condition with live player trading
-      const freshSnap = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const freshData = freshSnap ? freshSnap.val() : null;
-      const freshPlayer = freshData?.members?.[playerUid];
-      if (!freshPlayer) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const currentCash = freshPlayer.portfolio?.cash ?? 20000;
-      const newCash = currentCash + 10000;
-      const sessionToken = freshPlayer.sessionToken || null;
-
-      const updates = {
-        [`members/${playerUid}/portfolio/cash`]: newCash,
-        [`lastSalaryReceived/${playerUid}`]: {
-          amount: 10000,
+      const txRes = await this.firebaseService.adjustPlayerCashWithTransaction(this.state.roomCode, playerUid, {
+        delta: salaryAmount,
+        notificationField: 'lastSalaryReceived',
+        notificationPayload: {
+          amount: salaryAmount,
           timestamp: Date.now()
         }
-      };
+      });
 
-      // Also update persistent snapshot in savedMembers so cash is NOT lost on page reload!
-      if (sessionToken && freshData.savedMembers && freshData.savedMembers[sessionToken]) {
-        updates[`savedMembers/${sessionToken}/portfolio/cash`] = newCash;
-      }
-
-      await this.firebaseService.updateRoom(this.state.roomCode, updates);
+      if (!this._handleCashTxResult(txRes, playerName, "ไม่สามารถจ่ายเงินเดือนให้ผู้เล่นได้")) return;
 
       this.renderer.showTopToast(
         "SALARY PAID", 
-        `โอนเงินเดือน 10,000 บาท ให้กับ "${playerName}" เรียบร้อยแล้ว`,
+        `โอนเงินเดือน ${salaryAmount.toLocaleString('en-US')} บาท ให้กับ "${playerName}" เรียบร้อยแล้ว`,
         "success"
       );
     } catch (error) {
@@ -182,54 +187,25 @@ export class GMManagementHandler {
 
   async deductPlayerExpense(playerUid, amount) {
     try {
-      const roomSnapshot = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const roomData = roomSnapshot ? roomSnapshot.val() : null;
-
-      if (!roomData || !roomData.members || !roomData.members[playerUid]) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const player = roomData.members[playerUid];
-      const playerName = player.displayName || 'Player';
+      const target = await this._loadPlayerMember(playerUid);
+      if (!target) return;
+      const { playerName } = target;
 
       // Direct deduction without secondary confirmation
 
-
       await this.captureUndoSnapshot();
 
-      // Fetch fresh snapshot to avoid race condition
-      const freshSnap = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const freshData = freshSnap ? freshSnap.val() : null;
-      const freshPlayer = freshData?.members?.[playerUid];
-      if (!freshPlayer) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const currentCash = freshPlayer.portfolio?.cash ?? 20000;
-      if (currentCash < amount) {
-        this.renderer.showErrorAlert("Insufficient Funds", `ผู้เล่น "${playerName}" มีเงินสดไม่เพียงพอ (มีอยู่: ${currentCash.toLocaleString()} บาท)`);
-        return;
-      }
-
-      const newCash = currentCash - amount;
-      const sessionToken = freshPlayer.sessionToken || null;
-
-      const updates = {
-        [`members/${playerUid}/portfolio/cash`]: newCash,
-        [`lastExpenseDeducted/${playerUid}`]: {
+      const txRes = await this.firebaseService.adjustPlayerCashWithTransaction(this.state.roomCode, playerUid, {
+        delta: -amount,
+        minBalance: 0,
+        notificationField: 'lastExpenseDeducted',
+        notificationPayload: {
           amount: amount,
           timestamp: Date.now()
         }
-      };
+      });
 
-      // Update persistent snapshot
-      if (sessionToken && freshData.savedMembers && freshData.savedMembers[sessionToken]) {
-        updates[`savedMembers/${sessionToken}/portfolio/cash`] = newCash;
-      }
-
-      await this.firebaseService.updateRoom(this.state.roomCode, updates);
+      if (!this._handleCashTxResult(txRes, playerName, "ไม่สามารถหักค่าใช้จ่ายผู้เล่นได้")) return;
 
       this.renderer.showTopToast(
         "EXPENSE DEDUCTED", 
@@ -244,16 +220,9 @@ export class GMManagementHandler {
 
   async payPlayerDividend(playerUid) {
     try {
-      const roomSnapshot = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const roomData = roomSnapshot ? roomSnapshot.val() : null;
-
-      if (!roomData || !roomData.members || !roomData.members[playerUid]) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const player = roomData.members[playerUid];
-      const playerName = player.displayName || 'Player';
+      const target = await this._loadPlayerMember(playerUid);
+      if (!target) return;
+      const { player, playerName } = target;
       const playerStocks = player.portfolio?.stocks || {};
 
       const dividendData = TradeService.calculatePlayerDividend(
@@ -283,33 +252,16 @@ export class GMManagementHandler {
 
       await this.captureUndoSnapshot();
 
-      // Fetch fresh snapshot to avoid race condition with live player trading
-      const freshSnap = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const freshData = freshSnap ? freshSnap.val() : null;
-      const freshPlayer = freshData?.members?.[playerUid];
-      if (!freshPlayer) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const currentCash = freshPlayer.portfolio?.cash ?? 20000;
-      const newCash = currentCash + dividendData.totalDividend;
-      const sessionToken = freshPlayer.sessionToken || null;
-
-      const updates = {
-        [`members/${playerUid}/portfolio/cash`]: newCash,
-        [`lastDividendReceived/${playerUid}`]: {
+      const txRes = await this.firebaseService.adjustPlayerCashWithTransaction(this.state.roomCode, playerUid, {
+        delta: dividendData.totalDividend,
+        notificationField: 'lastDividendReceived',
+        notificationPayload: {
           amount: dividendData.totalDividend,
           timestamp: Date.now()
         }
-      };
+      });
 
-      // Also update persistent snapshot in savedMembers so dividend is NOT lost on page reload!
-      if (sessionToken && freshData.savedMembers && freshData.savedMembers[sessionToken]) {
-        updates[`savedMembers/${sessionToken}/portfolio/cash`] = newCash;
-      }
-
-      await this.firebaseService.updateRoom(this.state.roomCode, updates);
+      if (!this._handleCashTxResult(txRes, playerName, "ไม่สามารถจ่ายเงินปันผลให้ผู้เล่นได้")) return;
 
       this.renderer.showTopToast(
         "DIVIDEND PAID", 
@@ -332,8 +284,7 @@ export class GMManagementHandler {
         return;
       }
 
-      const updates = {};
-      const now = Date.now();
+      const payoutsByUid = {};
       let totalTransferredCount = 0;
       let totalAmountPaid = 0;
 
@@ -351,17 +302,7 @@ export class GMManagementHandler {
         );
 
         if (dividendData.totalDividend > 0) {
-          const currentCash = member.portfolio?.cash ?? 20000;
-          const newCash = currentCash + dividendData.totalDividend;
-          updates[`members/${uid}/portfolio/cash`] = newCash;
-          updates[`lastDividendReceived/${uid}`] = {
-            amount: dividendData.totalDividend,
-            timestamp: now
-          };
-          // Also update savedMembers persistent snapshot
-          if (member.sessionToken && roomData.savedMembers && roomData.savedMembers[member.sessionToken]) {
-            updates[`savedMembers/${member.sessionToken}/portfolio/cash`] = newCash;
-          }
+          payoutsByUid[uid] = dividendData.totalDividend;
           totalTransferredCount++;
           totalAmountPaid += dividendData.totalDividend;
         }
@@ -385,7 +326,15 @@ export class GMManagementHandler {
       if (!confirmResult || !confirmResult.isConfirmed) return;
 
       await this.captureUndoSnapshot();
-      await this.firebaseService.updateRoom(this.state.roomCode, updates);
+      const txRes = await this.firebaseService.payBulkDividendWithTransaction(
+        this.state.roomCode,
+        payoutsByUid,
+        Date.now()
+      );
+      if (!txRes || !txRes.success) {
+        this.renderer.showErrorAlert("Error", "ไม่สามารถจ่ายเงินปันผลกลุ่มได้");
+        return;
+      }
 
       this.renderer.showTopToast(
         "BULK DIVIDEND PAID", 
@@ -400,16 +349,9 @@ export class GMManagementHandler {
 
   async payPlayerDebtInterest(playerUid) {
     try {
-      const roomSnapshot = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const roomData = roomSnapshot ? roomSnapshot.val() : null;
-
-      if (!roomData || !roomData.members || !roomData.members[playerUid]) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const player = roomData.members[playerUid];
-      const playerName = player.displayName || 'Player';
+      const target = await this._loadPlayerMember(playerUid);
+      if (!target) return;
+      const { player, playerName } = target;
       const playerDebt = player.portfolio?.debt || {};
 
       const debtInterestData = TradeService.calculatePlayerDebtInterest(playerDebt);
@@ -434,33 +376,16 @@ export class GMManagementHandler {
 
       await this.captureUndoSnapshot();
 
-      // Fetch fresh snapshot to avoid race condition with live player trading
-      const freshSnap = await this.firebaseService.getRoomStateSnapshot(this.state.roomCode);
-      const freshData = freshSnap ? freshSnap.val() : null;
-      const freshPlayer = freshData?.members?.[playerUid];
-      if (!freshPlayer) {
-        this.renderer.showErrorAlert("Error", "ไม่พบข้อมูลผู้เล่นในห้องเกม");
-        return;
-      }
-
-      const currentCash = freshPlayer.portfolio?.cash ?? 20000;
-      const newCash = currentCash + debtInterestData.totalInterest;
-      const sessionToken = freshPlayer.sessionToken || null;
-
-      const updates = {
-        [`members/${playerUid}/portfolio/cash`]: newCash,
-        [`lastDebtInterestReceived/${playerUid}`]: {
+      const txRes = await this.firebaseService.adjustPlayerCashWithTransaction(this.state.roomCode, playerUid, {
+        delta: debtInterestData.totalInterest,
+        notificationField: 'lastDebtInterestReceived',
+        notificationPayload: {
           amount: debtInterestData.totalInterest,
           timestamp: Date.now()
         }
-      };
+      });
 
-      // Also update persistent snapshot in savedMembers so debt interest is NOT lost on page reload!
-      if (sessionToken && freshData.savedMembers && freshData.savedMembers[sessionToken]) {
-        updates[`savedMembers/${sessionToken}/portfolio/cash`] = newCash;
-      }
-
-      await this.firebaseService.updateRoom(this.state.roomCode, updates);
+      if (!this._handleCashTxResult(txRes, playerName, "ไม่สามารถจ่ายดอกเบี้ยเงินกู้ให้ผู้เล่นได้")) return;
 
       this.renderer.showTopToast(
         "DEBT INTEREST PAID", 

@@ -10,7 +10,7 @@
       "gameRooms": {
         "$roomCode": {
           ".read": "auth != null",
-          ".write": "auth != null && (!data.exists() || !newData.exists() || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || newData.child('members/' + auth.uid).exists() || newData.child('gmTransferRequest/claimedBy').val() === auth.uid)",
+          ".write": "auth != null && (!data.exists() || (!newData.exists() && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.child('members').exists() || data.child('status').val() === 'RESET' || (data.child('expiresAt').isNumber() && now > data.child('expiresAt').val()))) || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || newData.child('members/' + auth.uid).exists() || newData.child('gmTransferRequest/claimedBy').val() === auth.uid)",
           "members": {
             "$uid": {
               ".write": "auth != null && (auth.uid === $uid || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists())",
@@ -24,7 +24,7 @@
           },
           "savedMembers": {
             "$sessionToken": {
-              ".write": "auth != null"
+              ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid).exists() || !data.exists())"
             }
           },
           "userSessions": {
@@ -33,7 +33,15 @@
             }
           },
           "gmTransferRequest": {
-            ".write": "auth != null"
+            ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid).exists() || !data.exists())"
+          },
+          "gmHandoverEvent": {
+            ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists())"
+          },
+          "kickedMembers": {
+            "$uid": {
+              ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || (auth.uid === $uid && !newData.exists()))"
+            }
           },
           "ipSessions": {
             "$ip": {
@@ -62,6 +70,9 @@
             ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists())"
           },
           "lastDebtInterestReceived": {
+            ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists())"
+          },
+          "lastExpenseDeducted": {
             ".write": "auth != null && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists())"
           }
         }
