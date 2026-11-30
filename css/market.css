@@ -57,15 +57,13 @@
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .undo-action-btn:hover,
-    .redo-action-btn:hover {
-      background: rgba(255, 255, 255, 0.06) !important;
-      color: #38bdf8 !important;
-      transform: scale(1.1);
-      box-shadow: none !important;
-    }
-}
+  .undo-action-btn:hover,
+  .redo-action-btn:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #38bdf8 !important;
+    transform: scale(1.1);
+    box-shadow: none !important;
+  }
 }
 
 .undo-action-btn:active,
@@ -151,12 +149,10 @@
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .pill:hover {
-      background: rgba(255, 255, 255, 0.08);
-      color: #f7f8fb;
-    }
-}
+  .pill:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #f7f8fb;
+  }
 }
 
 /* 🖼️ IMAGE SECTOR BUTTONS */
@@ -196,25 +192,17 @@
 
 /* ✨ HOVER & ACTIVE ANIMATIONS */
 @media (hover: hover) and (pointer: fine) {
-@media (hover: hover) {
-@media (hover: hover) {
-      .pill.pill-img-only:not(.active):hover {
-        transform: scale(var(--sector-hover-scale)) !important;
-        background: transparent !important;
-        border-color: transparent !important;
-        box-shadow: none !important;
-        opacity: 1 !important;
-      }
-}
-}
+  .pill.pill-img-only:not(.active):hover {
+    transform: scale(var(--sector-hover-scale)) !important;
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
+  }
 
-@media (hover: hover) {
-@media (hover: hover) {
-      .pill.pill-img-only:not(.active):hover .pill-icon {
-        transform: scale(var(--sector-hover-scale)) !important;
-      }
-}
-}
+  .pill.pill-img-only:not(.active):hover .pill-icon {
+    transform: scale(var(--sector-hover-scale)) !important;
+  }
 }
 
 .pill.pill-img-only.active {
@@ -229,21 +217,15 @@
 }
 
 @media (hover: hover) {
-@media (hover: hover) {
-    .pill.pill-img-only.active:hover {
-      transform: scale(var(--sector-active-scale)) !important;
-      background: transparent !important;
-    }
-}
-}
+  .pill.pill-img-only.active:hover {
+    transform: scale(var(--sector-active-scale)) !important;
+    background: transparent !important;
+  }
 
-@media (hover: hover) {
-@media (hover: hover) {
-    .pill.pill-img-only.active:hover .pill-icon {
-      transform: scale(var(--sector-active-icon-scale)) !important;
-      background: transparent !important;
-    }
-}
+  .pill.pill-img-only.active:hover .pill-icon {
+    transform: scale(var(--sector-active-icon-scale)) !important;
+    background: transparent !important;
+  }
 }
 
 /* 🌈 ACTIVE SECTOR BORDER COLORS */
@@ -299,16 +281,20 @@
   color: #cbd5e1 !important;
 }
 
-@media (hover: hover) {
-@media (hover: hover) {
-    .pill[data-value="ALL"]:hover,
-    .pill[data-value="ALL"].active {
-      background-color: #475569 !important;
-      border-color: #94a3b8 !important;
-      color: #ffffff !important;
-      box-shadow: 0 0 var(--sector-active-glow-blur) rgba(148, 163, 184, var(--sector-active-glow-opacity)) !important;
-    }
+.pill[data-value="ALL"].active {
+  background-color: #475569 !important;
+  border-color: #94a3b8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 var(--sector-active-glow-blur) rgba(148, 163, 184, var(--sector-active-glow-opacity)) !important;
 }
+
+@media (hover: hover) {
+  .pill[data-value="ALL"]:hover {
+    background-color: #475569 !important;
+    border-color: #94a3b8 !important;
+    color: #ffffff !important;
+    box-shadow: 0 0 var(--sector-active-glow-blur) rgba(148, 163, 184, var(--sector-active-glow-opacity)) !important;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -629,13 +615,12 @@
   transition: opacity 0.2s ease, transform 0.15s ease;
 }
 
-/* ขยายพื้นที่แตะสัมผัส (Hit Target) ขั้นต่ำ 44x44px ตามมาตรฐาน UI Core โดยไม่กระทบขนาดไอคอน */
+/* ขยายพื้นที่แตะสัมผัสแยกทิศทางบน/ล่าง ขั้นต่ำ 44x44px เพื่อไม่ให้ปุ่มขึ้น-ลงทับซ้อนกันบนมือถือ */
 .control-btn::after {
   content: "";
   position: absolute;
-  top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
   min-width: 44px;
   min-height: 44px;
   width: 100%;
@@ -643,13 +628,21 @@
   pointer-events: auto;
 }
 
-@media (hover: hover) {
-@media (hover: hover) {
-    .control-btn:hover {
-      opacity: 1;
-      transform: scale(1.18);
-    }
+.control-btn.up::after {
+  bottom: 0;
+  top: auto;
 }
+
+.control-btn.down::after {
+  top: 0;
+  bottom: auto;
+}
+
+@media (hover: hover) {
+  .control-btn:hover {
+    opacity: 1;
+    transform: scale(1.18);
+  }
 }
 
 .control-btn:active {
@@ -860,6 +853,10 @@
     max-width: clamp(40px, 9vw, 52px) !important;
   }
 
+  .card-controls > div {
+    gap: 8px !important;
+  }
+
   .control-btn {
     width: clamp(36px, 8vw, 44px) !important;
     height: clamp(28px, 6vw, 32px) !important;
@@ -913,6 +910,9 @@
   }
   .card-controls {
     max-width: 40px !important;
+  }
+  .card-controls > div {
+    gap: 6px !important;
   }
   .control-btn {
     width: 34px !important;

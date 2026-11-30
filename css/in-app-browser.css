@@ -107,6 +107,46 @@
   transform: scale(0.96) !important;
 }
 
+.iab-btn-secondary {
+  background: rgba(255, 255, 255, 0.1) !important;
+  color: #e2e8f0 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  white-space: nowrap !important;
+  transition: background-color 0.15s ease, transform 0.12s ease !important;
+}
+
+.iab-btn-secondary:active {
+  transform: scale(0.96) !important;
+}
+
+@media (max-width: 480px) {
+  .iab-content {
+    flex-wrap: wrap !important;
+    gap: 8px !important;
+  }
+
+  .iab-actions {
+    width: 100% !important;
+    justify-content: flex-end !important;
+    flex-wrap: wrap !important;
+  }
+
+  body.has-iab-banner .lobby-lang-toggle-wrap {
+    top: calc(106px + env(safe-area-inset-top, 0px)) !important;
+  }
+
+  body.has-iab-banner .page-shell {
+    padding-top: calc(114px + env(safe-area-inset-top, 0px)) !important;
+  }
+}
+
 .iab-btn-close {
   background: transparent !important;
   border: none !important;

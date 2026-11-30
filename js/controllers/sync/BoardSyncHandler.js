@@ -1,4 +1,5 @@
 import { TradeService } from '../../services/TradeService.js';
+import { t } from '../../services/I18nService.js';
 
 /**
  * BoardSyncHandler - Dedicated handler for Real-time Stock Board synchronization,
@@ -102,8 +103,8 @@ export class BoardSyncHandler {
           if (changedStocks.length === 1) {
             const { symbol, currentVal, isUp } = changedStocks[0];
             this.renderer.showTopToast(
-              isUp ? "STOCK PRICE INCREASED" : "STOCK PRICE DECREASED",
-              `ราคาหุ้น ${symbol} ${isUp ? 'ปรับขึ้นเป็น' : 'ปรับลดลงเหลือ'} ${currentVal.toLocaleString('en-US')} บาท`,
+              isUp ? t('toast.stockUpTitle') : t('toast.stockDownTitle'),
+              t(isUp ? 'toast.boardStockUp' : 'toast.boardStockDown', { symbol, price: currentVal.toLocaleString('en-US') }),
               isUp ? "success" : "warning"
             );
           } else {
@@ -111,15 +112,15 @@ export class BoardSyncHandler {
             const downCount = changedStocks.filter(s => !s.isUp).length;
             const isUp = upCount >= downCount;
             this.renderer.showTopToast(
-              isUp ? "MARKET PRICE INCREASED" : "MARKET PRICE DECREASED",
-              `ราคาหุ้นในตลาดถูกปรับเปลี่ยนทั้งหมด ${changedStocks.length} หุ้น`,
+              isUp ? t('toast.marketUpTitle') : t('toast.marketDownTitle'),
+              t('toast.marketBulkChanged', { count: changedStocks.length }),
               isUp ? "success" : "warning"
             );
           }
         } else if (isBoardReset && this.state.role !== 'game_master') {
           this.renderer.showTopToast(
-            "PRICE RESET",
-            "GM ได้ทำการรีเซ็ตราคาหุ้นกลับสู่ค่าเริ่มต้น",
+            t('toast.priceResetTitle'),
+            t('toast.priceResetByGm'),
             "warning"
           );
         }

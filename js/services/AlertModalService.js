@@ -3,6 +3,8 @@
  * Preserves scroll state during modal displays to avoid layout shifts.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from './I18nService.js';
+
 export class AlertModalService {
   /**
    * Captures scroll position of page shell and window before opening modal.
@@ -53,7 +55,7 @@ export class AlertModalService {
         background: '#0b0f19',
         color: '#f8fafc',
         iconColor: '#ef4444',
-        confirmButtonText: 'OK',
+        confirmButtonText: t('common.ok'),
         heightAuto: false,
         scrollbarPadding: false,
         returnFocus: false,
@@ -106,7 +108,7 @@ export class AlertModalService {
         background: '#0b0f19',
         color: '#f8fafc',
         iconColor: '#10b981',
-        confirmButtonText: 'OK',
+        confirmButtonText: t('common.ok'),
         heightAuto: false,
         scrollbarPadding: false,
         returnFocus: false,
@@ -149,7 +151,7 @@ export class AlertModalService {
    * @param {string} [cancelText='Cancel'] 
    * @returns {Promise<{isConfirmed: boolean}>}
    */
-  static showConfirmAlert(title, text, confirmText = 'Confirm', cancelText = 'Cancel') {
+  static showConfirmAlert(title, text, confirmText = t('common.confirm'), cancelText = t('common.cancel')) {
     const scrollState = this.captureScrollState();
     if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function') {
       document.activeElement.blur();

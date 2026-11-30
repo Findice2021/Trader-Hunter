@@ -4,6 +4,8 @@ import { LobbyInputHandler } from './lobby/LobbyInputHandler.js';
 import { LobbySessionCoordinator } from './lobby/LobbySessionCoordinator.js';
 import { RoomSetupService } from './lobby/RoomSetupService.js';
 import { LobbyDialogCoordinator } from './lobby/LobbyDialogCoordinator.js';
+import { t } from '../services/I18nService.js';
+import { GAME_CONFIG } from '../config/gameConfig.js';
 
 /**
  * LobbyController - Manages Game Room Joining, Creation, and Player Role Initialization.
@@ -71,7 +73,7 @@ export class LobbyController {
         }
         console.error("Lobby join error:", err);
         this.clearLobbyRoomCodeInput();
-        this.renderer.showErrorAlert("เกิดข้อผิดพลาด", err.message || "ไม่สามารถระบุการเชื่อมต่อห้องเกมได้");
+        this.renderer.showErrorAlert(t('common.error'), err.message || t('alert.lobbyConnectError'));
       } finally {
         this.isSubmitting = false;
         if (typeof this.renderer.setLobbyChecking === 'function') {
@@ -127,6 +129,36 @@ export class LobbyController {
     return this.dialogCoordinator.waitForGameModeSelection(code);
   }
 
+  async _handleRoomFull(code, maxPlayers) {
+    if (typeof this.renderer.showRoomFullModal !== 'function') {
+      this.renderer.showErrorAlert(t('lobby.roomFullTitle'), t('lobby.roomFullDefault'));
+      return;
+    }
+
+    const action = await this.renderer.showRoomFullModal(
+      t('lobby.roomFullLimit', { max: maxPlayers || GAME_CONFIG.DEFAULT_MAX_PLAYERS })
+    );
+    if (action !== 'reset' || !code) return;
+
+    const confirmed = await this.renderer.showConfirmAlert(
+      t('alert.resetRoomConfirmTitle'),
+      t('alert.resetRoomConfirmMsg'),
+      t('lobby.resetRoom'),
+      t('common.cancel')
+    );
+    if (!confirmed || !confirmed.isConfirmed) return;
+
+    const resetStocks = this.state && typeof this.state.getResetStocks === 'function'
+      ? this.state.getResetStocks()
+      : null;
+    await this.firebaseService.resetRoomWithKickAll(code, resetStocks);
+    await this.firebaseService.deleteRoomData(code);
+    if (this.playerSessionService) {
+      this.playerSessionService.clearRoomSession(code);
+    }
+    this.renderer.showTopToast(t('toast.roomResetTitle'), t('toast.roomResetMsg'), 'approved', 5000);
+  }
+
   async joinOrCreateRoom(code) {
     // 0. Reset local state before any new room entrance
     this.state.reset();
@@ -137,14 +169,21 @@ export class LobbyController {
       this.clearLobbyRoomCodeInput();
       if (sessionInfo.reason === 'ROOM_RESET') {
         this.renderer.showErrorAlert(
-          "ห้องเกมได้รับการรีเซ็ต",
-          sessionInfo.message || "ห้องเกมนี้ถูกรีเซ็ตข้อมูลทั้งหมดโดย GM ระบบได้นำผู้เล่นทุกคนกลับสู่หน้าล็อบบี้แล้ว"
+          t('alert.roomResetTitle'),
+          sessionInfo.message || t('alert.roomResetMsg')
         );
       } else if (sessionInfo.reason === 'GM_KICKED') {
         this.renderer.showErrorAlert(
-          "ถูกให้ออกจากห้อง",
-          sessionInfo.message || "คุณถูกผู้ดูแลห้อง (GM) บังคับให้ออกจากห้องเกม และข้อมูลการเล่นทั้งหมดของคุณถูกรีเซ็ตเรียบร้อยแล้ว"
+          t('alert.kickedTitle'),
+          sessionInfo.message || t('alert.kickedMsg')
         );
+      } else if (sessionInfo.reason === 'SERVER_FULL') {
+        this.renderer.showErrorAlert(
+          t('common.notice'),
+          sessionInfo.message || t('alert.serverFullMsg')
+        );
+      } else if (sessionInfo.reason === 'ROOM_FULL') {
+        await this._handleRoomFull(code, sessionInfo.maxPlayers);
       } else {
         if (typeof this.renderer.triggerShakeCodeBox === 'function') {
           this.renderer.triggerShakeCodeBox();
@@ -179,11 +218,25 @@ export class LobbyController {
     const existingMemberByToken = sessionToken 
       ? Object.values(members || {}).find(m => m && m.sessionToken === sessionToken) 
       : null;
-    const isReturningPlayer = (savedMember && savedMember.role === 'player') ||
+    const isReturningGM = Boolean(
+      (members[user.uid] && members[user.uid].role === 'game_master') ||
+      (existingMemberByToken && existingMemberByToken.role === 'game_master') ||
+      (savedMember && savedMember.role === 'game_master' && !hasActiveGM)
+    );
+    const isReturningPlayer = !isReturningGM && (
+      (savedMember && savedMember.role === 'player') ||
       (members[user.uid] && members[user.uid].role === 'player') ||
-      (existingMemberByToken && existingMemberByToken.role === 'player');
+      (existingMemberByToken && existingMemberByToken.role === 'player')
+    );
 
-    if (isReturningPlayer) {
+    if (isReturningGM) {
+      role = 'game_master';
+      displayName = 'GM';
+      const sourceGM = (members[user.uid] && members[user.uid].role === 'game_master')
+        ? members[user.uid]
+        : (existingMemberByToken || savedMember);
+      restoredBackupProfile = sourceGM?.backupPlayerProfile || null;
+    } else if (isReturningPlayer) {
       role = 'player';
       const sourceMember = (members[user.uid] && members[user.uid].role === 'player')
         ? members[user.uid]
@@ -254,10 +307,15 @@ export class LobbyController {
     });
 
     if (!setupResult) return false;
+    if (setupResult.roomFull) {
+      await this._handleRoomFull(code, setupResult.maxPlayers);
+      this.clearLobbyRoomCodeInput();
+      return false;
+    }
     const { finalRole, finalDisplayName } = setupResult;
 
     if (isRestoredPlayer) {
-      this.renderer.showTopToast("DATA RESTORED", `โหลดข้อมูลเดิมของ ${finalDisplayName} เรียบร้อยแล้ว`, "success");
+      this.renderer.showTopToast(t('toast.dataRestoredTitle'), t('toast.dataRestoredMsg', { name: finalDisplayName }), "success");
     }
 
     // 4. Game Mode Selection (Now GM is registered in Firebase)

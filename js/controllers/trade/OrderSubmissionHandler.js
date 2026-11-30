@@ -1,4 +1,5 @@
 import { TradeService, DEBT_INSTRUMENTS } from '../../services/TradeService.js';
+import { t } from '../../services/I18nService.js';
 
 /**
  * OrderSubmissionHandler - Handles validation and submission of Stock and Debt orders.
@@ -8,6 +9,8 @@ export class OrderSubmissionHandler {
     this.state = state;
     this.renderer = renderer;
     this.firebaseService = firebaseService;
+    this._isSubmittingStockOrder = false;
+    this._inFlightDebtKeys = new Set();
   }
 
   validateOrderSubmission(orderType, symbol) {
@@ -15,18 +18,20 @@ export class OrderSubmissionHandler {
       const userPortfolio = this.state.portfolio ? (this.state.portfolio.stocks || {}) : {};
       const ownedCount = Object.keys(userPortfolio).filter(sym => userPortfolio[sym] && userPortfolio[sym].volume > 0).length;
       if (ownedCount === 0 || !symbol) {
-        this.renderer.showErrorAlert("No Stocks Owned", "คุณไม่มีหุ้นในพอร์ตโฟลิโอสำหรับส่งคำสั่งขาย");
+        this.renderer.showErrorAlert(t('alert.noStocksOwnedTitle'), t('alert.noStocksOwnedMsg'));
         return false;
       }
     }
     if (!symbol) {
-      this.renderer.showErrorAlert("Invalid Selection", "โปรดเลือกหุ้นก่อนส่งคำสั่งซื้อขาย");
+      this.renderer.showErrorAlert(t('alert.invalidSelectionTitle'), t('alert.invalidSelectionMsg'));
       return false;
     }
     return true;
   }
 
   async handleStockOrderSubmission(orderType, symbol, elements, updateEstimatedCost) {
+    if (this._isSubmittingStockOrder) return;
+
     const vol = 1;
 
     if (!this.validateOrderSubmission(orderType, symbol)) return;
@@ -35,44 +40,59 @@ export class OrderSubmissionHandler {
     const user = this.firebaseService.getCurrentUser();
     if (!stock || !user) return;
 
-    // Server-Side Verification: Check if player actually exists in active room on server
-    const memberCheck = await this.firebaseService.verifyPlayerExistsOnServer(this.state.roomCode, user.uid);
-    if (!memberCheck.exists) {
-      this.renderer.showErrorAlert("ไม่พบข้อมูลผู้เล่น", "ไม่พบข้อมูลผู้เล่นของคุณในห้องเกมนี้บนเซิร์ฟเวอร์ หรือห้องเกมได้รับการรีเซ็ตแล้ว");
-      return;
-    }
+    this._isSubmittingStockOrder = true;
+    const submitBtn = elements?.submitOrderBtn || null;
+    if (submitBtn) submitBtn.disabled = true;
 
-    const currentPrice = stock.value;
-    const currentCash = this.state.portfolio.cash;
-    const currentStocks = { ...this.state.portfolio.stocks };
+    try {
+      // Server-Side Verification: Check if player actually exists in active room on server
+      const memberCheck = await this.firebaseService.verifyPlayerExistsOnServer(this.state.roomCode, user.uid);
+      if (!memberCheck.exists) {
+        this.renderer.showErrorAlert(t('alert.memberNotFoundTitle'), t('alert.memberNotFoundMsg'));
+        return;
+      }
 
-    const { effectiveAvailableCash } = TradeService.calculateAvailableCash(
-      currentCash, 
-      this.state.pendingOrders, 
-      user.uid
-    );
+      const currentPrice = stock.value;
+      const currentCash = this.state.portfolio?.cash ?? 0;
+      const currentStocks = { ...(this.state.portfolio?.stocks || {}) };
 
-    if (orderType === 'BUY' && effectiveAvailableCash < currentPrice) {
-      this.renderer.showErrorAlert(
-        "Insufficient Funds", 
-        `เงินสดคงเหลือไม่เพียงพอสำหรับคำสั่งซื้อนี้\nเงินสดคงเหลือ: ${effectiveAvailableCash.toLocaleString()} บาท\nต้องการ: ${currentPrice.toLocaleString()} บาท`
+      const { effectiveAvailableCash } = TradeService.calculateAvailableCash(
+        currentCash, 
+        this.state.pendingOrders, 
+        user.uid
       );
-      return;
-    }
 
-    if (orderType === 'SELL') {
-      const holding = currentStocks[symbol];
-      if (!holding || holding.volume < vol) {
-        const userVol = holding ? holding.volume : 0;
+      if (orderType === 'BUY' && effectiveAvailableCash < currentPrice) {
         this.renderer.showErrorAlert(
-          "Insufficient Shares", 
-          `คุณมีหุ้น ${symbol} ไม่เพียงพอสำหรับส่งคำสั่งขาย\nมีอยู่: ${userVol.toLocaleString()} หุ้น | ต้องการ: 1 หุ้น`
+          t('alert.insufficientFundsTitle'),
+          t('alert.insufficientCashOrder', {
+            cash: effectiveAvailableCash.toLocaleString(),
+            price: currentPrice.toLocaleString()
+          })
         );
         return;
       }
-    }
 
-    await this.processOrderSubmit(user, orderType, symbol, vol, currentPrice, elements, updateEstimatedCost);
+      if (orderType === 'SELL') {
+        const holding = currentStocks[symbol];
+        if (!holding || holding.volume < vol) {
+          const userVol = holding ? holding.volume : 0;
+          this.renderer.showErrorAlert(
+            t('alert.insufficientSharesTitle'),
+            t('alert.insufficientSharesOrder', {
+              symbol,
+              vol: userVol.toLocaleString()
+            })
+          );
+          return;
+        }
+      }
+
+      await this.processOrderSubmit(user, orderType, symbol, vol, currentPrice, elements, updateEstimatedCost);
+    } finally {
+      this._isSubmittingStockOrder = false;
+      if (submitBtn) submitBtn.disabled = false;
+    }
   }
 
   async processOrderSubmit(user, orderType, symbol, vol, currentPrice, elements, updateEstimatedCost) {
@@ -109,15 +129,15 @@ export class OrderSubmissionHandler {
       this.renderer.updatePlayerPendingOrdersUI(this.state.pendingOrders, user.uid);
 
       this.renderer.showTopToast(
-        "ORDER SUBMITTED",
-        `ส่งคำสั่ง ${orderType} หุ้น ${symbol} (1 หุ้น) เรียบร้อยแล้ว`,
+        t('toast.orderSubmittedTitle'),
+        t('toast.orderSubmittedStock', { type: orderType, symbol }),
         "success"
       );
 
       if (elements && elements.tradeStockSelect) {
         elements.tradeStockSelect.value = '';
         if (elements.dropdownSelectedContent) {
-          elements.dropdownSelectedContent.innerHTML = `<span class="text-gray-500">Select Stock</span>`;
+          elements.dropdownSelectedContent.innerHTML = `<span class="text-gray-500">${t('portfolio.selectStock')}</span>`;
         }
       }
       if (typeof updateEstimatedCost === 'function') {
@@ -126,7 +146,7 @@ export class OrderSubmissionHandler {
 
     } catch (error) {
       console.error("Order processing error:", error);
-      this.renderer.showErrorAlert("Error", "ไม่สามารถส่งคำสั่งซื้อขายได้");
+      this.renderer.showErrorAlert(t('common.error'), t('alert.submitOrderFailed'));
     }
   }
 
@@ -134,79 +154,90 @@ export class OrderSubmissionHandler {
     const config = DEBT_INSTRUMENTS[instrumentKey];
     if (!config) return;
 
-    const user = this.firebaseService.getCurrentUser();
-    if (!user) {
-      this.renderer.showErrorAlert("Authentication Error", "คุณต้องเข้าสู่ระบบก่อนส่งคำสั่งซื้อขาย");
-      return;
-    }
-
-    // Server-Side Verification: Check if player actually exists in active room on server
-    const memberCheck = await this.firebaseService.verifyPlayerExistsOnServer(this.state.roomCode, user.uid);
-    if (!memberCheck.exists) {
-      this.renderer.showErrorAlert("ไม่พบข้อมูลผู้เล่น", "ไม่พบข้อมูลผู้เล่นของคุณในห้องเกมนี้บนเซิร์ฟเวอร์ หรือห้องเกมได้รับการรีเซ็ตแล้ว");
-      return;
-    }
-
-    const playerName = this.state.playerName || user.displayName || 'Player';
-    const currentCash = this.state.portfolio?.cash ?? 20000;
-    const currentDebt = this.state.portfolio?.debt ?? {};
-
-    if (type === 'INVEST') {
-      const availableCashObj = TradeService.calculateAvailableCash(currentCash, this.state.pendingOrders, user.uid);
-      if (availableCashObj.effectiveAvailableCash < config.unitPrice) {
-        this.renderer.showErrorAlert("Insufficient Cash", `คุณมีเงินสดไม่เพียงพอสำหรับลงทุนใน ${config.name}\nต้องการ: ${config.unitPrice.toLocaleString('en-US')} บาท`);
-        return;
-      }
-    } else if (type === 'REDEEM') {
-      const currentVol = Number(currentDebt[instrumentKey] || 0);
-      if (currentVol < 1) {
-        this.renderer.showErrorAlert("Cannot Redeem", `คุณไม่มีหน่วยลงทุนของ ${config.name} สำหรับขายคืน`);
-        return;
-      }
-    }
-
-    const orderId = TradeService.generateOrderId();
-    const orderData = {
-      id: orderId,
-      uid: user.uid,
-      username: playerName,
-      category: 'DEBT',
-      type: type,
-      instrumentKey: instrumentKey,
-      symbol: config.name,
-      price: config.unitPrice,
-      unitPrice: config.unitPrice,
-      volume: 1,
-      totalAmount: config.unitPrice,
-      status: 'PENDING',
-      timestamp: Date.now()
-    };
+    const lockKey = `${type}:${instrumentKey}`;
+    if (this._inFlightDebtKeys.has(lockKey)) return;
+    this._inFlightDebtKeys.add(lockKey);
 
     try {
-      try {
-        await this.firebaseService.updateRoom(this.state.roomCode, {
-          [`pendingOrders/${orderId}`]: orderData
-        });
-      } catch (updateErr) {
-        console.warn("[OrderSubmissionHandler] updateRoom failed, falling back to addPendingOrder:", updateErr);
-        await this.firebaseService.addPendingOrder(this.state.roomCode, orderId, orderData);
+      const user = this.firebaseService.getCurrentUser();
+      if (!user) {
+        this.renderer.showErrorAlert(t('alert.authErrorTitle'), t('alert.authRequiredMsg'));
+        return;
       }
 
-      if (!this.state.pendingOrders) this.state.pendingOrders = {};
-      this.state.pendingOrders[orderId] = orderData;
+      // Server-Side Verification: Check if player actually exists in active room on server
+      const memberCheck = await this.firebaseService.verifyPlayerExistsOnServer(this.state.roomCode, user.uid);
+      if (!memberCheck.exists) {
+        this.renderer.showErrorAlert(t('alert.memberNotFoundTitle'), t('alert.memberNotFoundMsg'));
+        return;
+      }
 
-      const stats = this.state.getPortfolioStats();
-      this.renderer.updatePortfolioUI(stats, this.state.portfolio, this.state.boardStocks, this.state.pendingOrders, user.uid);
-      this.renderer.updatePlayerPendingOrdersUI(this.state.pendingOrders, user.uid);
+      const playerName = this.state.playerName || user.displayName || 'Player';
+      const currentCash = this.state.portfolio?.cash ?? 20000;
+      const currentDebt = this.state.portfolio?.debt ?? {};
 
-      this.renderer.showTopToast(
-        "ORDER SUBMITTED",
-        `ส่งคำสั่ง ${type} 1 หน่วยของ ${config.name} เพื่อรอ GM อนุมัติเรียบร้อยแล้ว`,
-        "info"
-      );
-    } catch (err) {
-      console.error("Failed to submit debt order:", err);
-      this.renderer.showErrorAlert("Error", "ไม่สามารถส่งคำสั่งตราสารหนี้ได้");
+      if (type === 'INVEST') {
+        const availableCashObj = TradeService.calculateAvailableCash(currentCash, this.state.pendingOrders, user.uid);
+        if (availableCashObj.effectiveAvailableCash < config.unitPrice) {
+          this.renderer.showErrorAlert(
+            t('alert.insufficientFundsTitle'),
+            t('alert.insufficientCashDebt', { name: config.name, price: config.unitPrice.toLocaleString('en-US') })
+          );
+          return;
+        }
+      } else if (type === 'REDEEM') {
+        const currentVol = Number(currentDebt[instrumentKey] || 0);
+        if (currentVol < 1) {
+          this.renderer.showErrorAlert(t('alert.cannotRedeemTitle'), t('alert.cannotRedeemMsg', { name: config.name }));
+          return;
+        }
+      }
+
+      const orderId = TradeService.generateOrderId();
+      const orderData = {
+        id: orderId,
+        uid: user.uid,
+        username: playerName,
+        category: 'DEBT',
+        type: type,
+        instrumentKey: instrumentKey,
+        symbol: config.name,
+        price: config.unitPrice,
+        unitPrice: config.unitPrice,
+        volume: 1,
+        totalAmount: config.unitPrice,
+        status: 'PENDING',
+        timestamp: Date.now()
+      };
+
+      try {
+        try {
+          await this.firebaseService.updateRoom(this.state.roomCode, {
+            [`pendingOrders/${orderId}`]: orderData
+          });
+        } catch (updateErr) {
+          console.warn("[OrderSubmissionHandler] updateRoom failed, falling back to addPendingOrder:", updateErr);
+          await this.firebaseService.addPendingOrder(this.state.roomCode, orderId, orderData);
+        }
+
+        if (!this.state.pendingOrders) this.state.pendingOrders = {};
+        this.state.pendingOrders[orderId] = orderData;
+
+        const stats = this.state.getPortfolioStats();
+        this.renderer.updatePortfolioUI(stats, this.state.portfolio, this.state.boardStocks, this.state.pendingOrders, user.uid);
+        this.renderer.updatePlayerPendingOrdersUI(this.state.pendingOrders, user.uid);
+
+        this.renderer.showTopToast(
+          t('toast.orderSubmittedTitle'),
+          t('toast.orderSubmittedDebt', { type, name: config.name }),
+          "info"
+        );
+      } catch (err) {
+        console.error("Failed to submit debt order:", err);
+        this.renderer.showErrorAlert(t('common.error'), t('alert.submitDebtFailed'));
+      }
+    } finally {
+      this._inFlightDebtKeys.delete(lockKey);
     }
   }
 }

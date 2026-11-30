@@ -4,6 +4,7 @@
  * Adheres to Single Responsibility Principle (SRP).
  */
 import { validatePlayerName } from '../../utils/validationUtils.js';
+import { t } from '../../services/I18nService.js';
 
 export class LobbyDialogCoordinator {
   constructor(renderer, firebaseService, state = null, playerSessionService = null) {
@@ -31,7 +32,7 @@ export class LobbyDialogCoordinator {
 
     if (!modal || !btnGM || !btnPlayer || !btnClose) {
       if (typeof confirm !== 'undefined') {
-        const choice = confirm("กด OK เพื่อเลือกเป็น GM หรือ Cancel เพื่อเลือกเป็น Player");
+        const choice = confirm(t('lobby.roleFallbackConfirm'));
         return choice ? 'game_master' : 'player';
       }
       return 'player';
@@ -128,9 +129,9 @@ export class LobbyDialogCoordinator {
       }
 
       this.renderer.showPlayerNameModal({
-        title: "ตั้งชื่อผู้เล่นของคุณ",
-        subtitle: "โปรดระบุชื่อที่ต้องการใช้แสดงในห้องเกม (1 - 20 ตัวอักษร)",
-        confirmText: "เข้าสู่เกม",
+        title: t('modal.playerNameTitle'),
+        subtitle: t('modal.playerNameSubtitle'),
+        confirmText: t('modal.playerNameSubmit'),
         initialValue: initialVal
       });
 
@@ -326,12 +327,12 @@ export class LobbyDialogCoordinator {
 
       const handleResetRoom = async () => {
         const confirmed = await this.renderer.showConfirmAlert(
-          "รีเซ็ตห้องเกมทั้งหมด?",
-          "คุณต้องการล้างข้อมูลห้องเกมนี้ทั้งหมดใช่หรือไม่? ข้อมูลผู้เล่น คำสั่งซื้อขาย และสถานะ GM เดิมที่ค้างอยู่จะถูกล้างทิ้งทั้งหมด เพื่อเริ่มต้นเซสชันใหม่",
-          "รีเซ็ตห้อง",
-          "ยกเลิก"
+          t('alert.resetRoomConfirmTitle'),
+          t('alert.resetRoomConfirmMsg'),
+          t('lobby.resetRoom'),
+          t('common.cancel')
         );
-        if (!confirmed) return;
+        if (!confirmed || !confirmed.isConfirmed) return;
 
         cleanup();
 
@@ -358,8 +359,8 @@ export class LobbyDialogCoordinator {
 
         this.renderer.showLobby();
         this.renderer.showTopToast(
-          "ROOM RESET SUCCESS",
-          "รีเซ็ตห้องเกมสำเร็จ คุณสามารถกด JOIN ด้วยรหัสห้องเดิมเพื่อเลือกบทบาท GM และเริ่มเกมใหม่ได้ทันที",
+          t('toast.roomResetTitle'),
+          t('toast.roomResetMsg'),
           "approved",
           5000
         );

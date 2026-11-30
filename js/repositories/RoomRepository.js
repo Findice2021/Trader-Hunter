@@ -1,4 +1,4 @@
-import { ref, get, set, update, onValue, onDisconnect, runTransaction, goOnline } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
+import { ref, get, set, update, onValue, onDisconnect, runTransaction, goOnline, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { GAME_CONFIG } from '../config/gameConfig.js';
 
 /**
@@ -9,10 +9,40 @@ import { GAME_CONFIG } from '../config/gameConfig.js';
 export class RoomRepository {
   constructor(firebaseService) {
     this.firebaseService = firebaseService;
+    this._presenceUnsubscribe = null;
+    this._presenceRoomCode = null;
+    this._presenceUserId = null;
+    this._serverTimeOffsetMs = 0;
+    this._hasServerTimeOffset = false;
+    this._serverTimeOffsetUnsub = null;
   }
 
   get realtimeDb() {
     return this.firebaseService.realtimeDb;
+  }
+
+  initServerTimeSync() {
+    if (this._serverTimeOffsetUnsub || !this.realtimeDb) return;
+    try {
+      const offsetRef = ref(this.realtimeDb, '.info/serverTimeOffset');
+      this._serverTimeOffsetUnsub = onValue(offsetRef, (snap) => {
+        const offset = snap ? snap.val() : null;
+        if (typeof offset === 'number' && Number.isFinite(offset)) {
+          this._serverTimeOffsetMs = offset;
+          this._hasServerTimeOffset = true;
+        }
+      });
+    } catch (e) {
+      console.warn('[RoomRepository] Failed to subscribe server time offset:', e);
+    }
+  }
+
+  getServerNow() {
+    return Date.now() + (Number.isFinite(this._serverTimeOffsetMs) ? this._serverTimeOffsetMs : 0);
+  }
+
+  isServerTimeSynced() {
+    return Boolean(this._hasServerTimeOffset);
   }
 
   ensureConnection() {
@@ -126,51 +156,110 @@ export class RoomRepository {
     if (!roomCode || !userId) return;
     try {
       const updates = {
-        [`members/${userId}/online`]: isOnline
+        [`members/${userId}/online`]: isOnline,
+        [`members/${userId}/disconnectedAt`]: isOnline ? null : Date.now()
       };
-      if (!isOnline) {
-        updates[`members/${userId}/disconnectedAt`] = Date.now();
-      }
       await this.updateRoom(roomCode, updates);
     } catch (e) {
       console.error("[RoomRepository] Failed to update member online status:", e);
     }
   }
 
-  configureDisconnectCleanup(roomCode, userId, isGM = false) {
+  _applySoftDisconnectHandlers(roomCode, userId) {
     const userRef = this.getUserInBoardRef(roomCode, userId);
     const onlineRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/members/${userId}/online`);
     const disconnectedAtRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/members/${userId}/disconnectedAt`);
+    const gmTransferRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/gmTransferRequest`);
 
-    if (isGM) {
-      try {
-        onDisconnect(onlineRef).cancel();
-        onDisconnect(disconnectedAtRef).cancel();
-      } catch (e) {}
+    // Cancel any legacy destructive onDisconnect handlers so transient drops never wipe GM or trigger instant takeover
+    try {
+      onDisconnect(userRef).cancel().catch(() => {});
+      onDisconnect(gmTransferRef).cancel().catch(() => {});
+    } catch (e) {}
 
-      const gmTransferRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/gmTransferRequest`);
-      onDisconnect(userRef).remove().catch(err => {
-        console.error("Failed to configure GM onDisconnect userRef:", err);
-      });
-      onDisconnect(gmTransferRef).set({
-        active: true,
-        claimedBy: null,
-        timestamp: Date.now()
-      }).catch(err => {
-        console.error("Failed to configure GM onDisconnect transferRef:", err);
-      });
-    } else {
-      try {
-        onDisconnect(userRef).cancel();
-      } catch (e) {}
+    onDisconnect(onlineRef).set(false).catch(err => {
+      console.error("Failed to configure onDisconnect onlineRef:", err);
+    });
+    onDisconnect(disconnectedAtRef).set(serverTimestamp()).catch(err => {
+      console.error("Failed to configure onDisconnect disconnectedAtRef:", err);
+    });
+  }
 
-      onDisconnect(onlineRef).set(false).catch(err => {
-        console.error("Failed to configure onDisconnect onlineRef:", err);
-      });
-      onDisconnect(disconnectedAtRef).set(Date.now()).catch(err => {
-        console.error("Failed to configure onDisconnect disconnectedAtRef:", err);
-      });
+  configureDisconnectCleanup(roomCode, userId, isGM = false) {
+    if (this._presenceUnsubscribe) {
+      this._presenceUnsubscribe();
+      this._presenceUnsubscribe = null;
     }
+
+    if (!roomCode || !userId || !this.realtimeDb) return;
+
+    this._presenceRoomCode = roomCode;
+    this._presenceUserId = userId;
+
+    const userRef = this.getUserInBoardRef(roomCode, userId);
+    const gmTransferRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/gmTransferRequest`);
+    const connectedRef = ref(this.realtimeDb, '.info/connected');
+
+    this._presenceUnsubscribe = onValue(connectedRef, async (snap) => {
+      if (snap.val() !== true) return;
+
+      this._applySoftDisconnectHandlers(roomCode, userId);
+
+      try {
+        const memberSnap = await get(userRef);
+        // Never resurrect a member who was kicked, reset, or explicitly removed
+        if (!memberSnap.exists()) return;
+
+        const memberVal = memberSnap.val() || {};
+        const updates = {};
+
+        if (memberVal.online === false || memberVal.disconnectedAt != null) {
+          updates[`members/${userId}/online`] = true;
+          updates[`members/${userId}/disconnectedAt`] = null;
+        }
+
+        if (memberVal.role === 'game_master') {
+          const transferSnap = await get(gmTransferRef);
+          if (transferSnap.exists()) {
+            const tVal = transferSnap.val();
+            if (tVal && tVal.active && !tVal.claimedBy) {
+              updates['gmTransferRequest'] = null;
+            }
+          }
+        }
+
+        if (Object.keys(updates).length > 0) {
+          await this.updateRoom(roomCode, updates);
+        }
+      } catch (e) {
+        console.warn("[RoomRepository] Failed to recover presence on reconnect:", e);
+      }
+    });
+  }
+
+  cancelDisconnectCleanup(roomCode = null, userId = null) {
+    if (this._presenceUnsubscribe) {
+      this._presenceUnsubscribe();
+      this._presenceUnsubscribe = null;
+    }
+
+    const targetRoom = roomCode || this._presenceRoomCode;
+    const targetUid = userId || this._presenceUserId;
+    this._presenceRoomCode = null;
+    this._presenceUserId = null;
+
+    if (!targetRoom || !targetUid || !this.realtimeDb) return;
+
+    const userRef = this.getUserInBoardRef(targetRoom, targetUid);
+    const onlineRef = ref(this.realtimeDb, `traderHunter/gameRooms/${targetRoom}/members/${targetUid}/online`);
+    const disconnectedAtRef = ref(this.realtimeDb, `traderHunter/gameRooms/${targetRoom}/members/${targetUid}/disconnectedAt`);
+    const gmTransferRef = ref(this.realtimeDb, `traderHunter/gameRooms/${targetRoom}/gmTransferRequest`);
+
+    [userRef, onlineRef, disconnectedAtRef, gmTransferRef].forEach((targetRef) => {
+      try {
+        onDisconnect(targetRef).cancel().catch(() => {});
+      } catch (e) {}
+    });
   }
 
   async removeMemberFromRoom(roomCode, userId) {
@@ -202,6 +291,7 @@ export class RoomRepository {
   async joinRoomWithTransaction(roomCode, userObj, clientIp = 'unknown') {
     const roomRef = this.getRoomRef(roomCode);
     let assignedRole = userObj.role;
+    let failureReason = null;
 
     const result = await runTransaction(roomRef, (currentData) => {
       if (currentData === null) {
@@ -242,7 +332,7 @@ export class RoomRepository {
           }
 
           // Migrate player notification tracking maps
-          ['lastSalaryReceived', 'lastDividendReceived', 'lastDebtInterestReceived', 'lastProcessedOrder'].forEach(mapKey => {
+          ['lastSalaryReceived', 'lastDividendReceived', 'lastDebtInterestReceived', 'lastProcessedOrder', 'lastExpenseDeducted'].forEach(mapKey => {
             if (currentData[mapKey] && currentData[mapKey][existingUidWithToken]) {
               currentData[mapKey][userObj.uid] = currentData[mapKey][existingUidWithToken];
               delete currentData[mapKey][existingUidWithToken];
@@ -258,6 +348,7 @@ export class RoomRepository {
           };
 
           if (currentData.savedMembers && currentData.savedMembers[userObj.sessionToken]) {
+            currentData.savedMembers[userObj.sessionToken].uid = userObj.uid;
             currentData.savedMembers[userObj.sessionToken].ip = clientIp || userObj.ip || 'unknown';
             currentData.savedMembers[userObj.sessionToken].lastActiveAt = Date.now();
           }
@@ -294,6 +385,13 @@ export class RoomRepository {
 
       assignedRole = targetRole;
 
+      const roomMaxPlayers = currentData.roomSettings?.maxPlayers || GAME_CONFIG.DEFAULT_MAX_PLAYERS;
+      const currentPlayerCount = Object.values(members).filter(m => m && m.role === 'player').length;
+      if (targetRole === 'player' && currentPlayerCount >= roomMaxPlayers) {
+        failureReason = 'ROOM_FULL';
+        return;
+      }
+
       const memberObj = {
         role: targetRole,
         displayName: targetName,
@@ -322,7 +420,8 @@ export class RoomRepository {
 
     return {
       result,
-      assignedRole
+      assignedRole,
+      failureReason
     };
   }
 
@@ -371,6 +470,7 @@ export class RoomRepository {
       lastSalaryReceived: null,
       lastDividendReceived: null,
       lastDebtInterestReceived: null,
+      lastExpenseDeducted: null,
       stocks: resetStocks || null,
       kickedMembers: Object.keys(kickedMembersMap).length > 0 ? kickedMembersMap : null
     });

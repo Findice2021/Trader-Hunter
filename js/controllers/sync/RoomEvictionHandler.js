@@ -3,6 +3,8 @@
  * cleanly resetting UI modals, realtime listeners, local session state, and returning to the lobby.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../../services/I18nService.js';
+
 export class RoomEvictionHandler {
   constructor({ state, renderer, firebaseService, playerSessionService, marketController }) {
     this.state = state;
@@ -26,8 +28,8 @@ export class RoomEvictionHandler {
       }
       this._evictToLobby(code, {
         hideKickModal: false,
-        title: "ห้องเกมได้รับการรีเซ็ต",
-        message: "ห้องเกมนี้ถูกรีเซ็ตข้อมูลทั้งหมดโดย GM ระบบได้นำผู้เล่นทุกคนกลับสู่หน้าล็อบบี้แล้ว"
+        title: t('alert.roomResetTitle'),
+        message: t('alert.roomResetMsg')
       });
       return true;
     }
@@ -40,14 +42,14 @@ export class RoomEvictionHandler {
       if (kickReason === 'ROOM_RESET') {
         this._evictToLobby(code, {
           hideKickModal: true,
-          title: "ห้องเกมได้รับการรีเซ็ต",
-          message: "ห้องเกมนี้ถูกรีเซ็ตข้อมูลทั้งหมดโดย GM ระบบได้นำผู้เล่นทุกคนกลับสู่หน้าล็อบบี้แล้ว"
+          title: t('alert.roomResetTitle'),
+          message: t('alert.roomResetMsg')
         });
       } else {
         this._evictToLobby(code, {
           hideKickModal: true,
-          title: "ถูกให้ออกจากห้อง",
-          message: "คุณถูกผู้ดูแลห้อง (GM) บังคับให้ออกจากห้องเกม และข้อมูลการเล่นทั้งหมดของคุณถูกรีเซ็ตเรียบร้อยแล้ว"
+          title: t('alert.kickedTitle'),
+          message: t('alert.kickedMsg')
         });
       }
       return true;
@@ -59,8 +61,8 @@ export class RoomEvictionHandler {
       if (!members[currentUid]) {
         this._evictToLobby(code, {
           hideKickModal: true,
-          title: "ห้องเกมได้รับการรีเซ็ต",
-          message: "ห้องเกมนี้ถูกรีเซ็ตข้อมูลทั้งหมดโดย GM ระบบได้นำคุณกลับสู่หน้าล็อบบี้แล้ว"
+          title: t('alert.roomResetTitle'),
+          message: t('alert.roomResetSingleMsg')
         });
         return true;
       }

@@ -6,6 +6,7 @@
 import { withTimeout } from '../../utils/asyncUtils.js';
 import { NETWORK_TIMEOUTS } from '../../config/apiConfig.js';
 import { GAME_CONFIG } from '../../config/gameConfig.js';
+import { t } from '../../services/I18nService.js';
 
 export class LobbySessionCoordinator {
   constructor(firebaseService, sessionLockService = null, playerSessionService = null) {
@@ -26,14 +27,19 @@ export class LobbySessionCoordinator {
     const isAllowed = await this.withTimeout(
       this.firebaseService.checkRoomExists(code),
       NETWORK_TIMEOUTS.FIRESTORE_MS,
-      "หมดเวลาการเชื่อมต่อกับเซิร์ฟเวอร์ (Firestore Timeout)"
+      t('alert.firestoreTimeout')
     );
 
     if (!isAllowed) {
       return { isAllowed: false };
     }
 
-    const now = Date.now();
+    const now = typeof this.firebaseService?.getServerNow === 'function'
+      ? this.firebaseService.getServerNow()
+      : Date.now();
+    const isTimeSynced = typeof this.firebaseService?.isServerTimeSynced === 'function'
+      ? this.firebaseService.isServerTimeSynced()
+      : true;
 
     // 2. Detect Client Public IP for access tracking
     let clientIp = 'unknown';
@@ -52,7 +58,7 @@ export class LobbySessionCoordinator {
     const roomSnapshot = await this.withTimeout(
       this.firebaseService.getRoomStateSnapshot(code),
       NETWORK_TIMEOUTS.RTDB_MS,
-      "หมดเวลาการเชื่อมต่อกับ Realtime Database"
+      t('alert.rtdbTimeout')
     );
 
     let user = this.firebaseService.getCurrentUser();
@@ -66,7 +72,7 @@ export class LobbySessionCoordinator {
       const members = roomData.members || {};
       const memberUids = Object.keys(members);
       const expiresAt = roomData.expiresAt;
-      const isExpired = Boolean(expiresAt && expiresAt <= now);
+      const isExpired = Boolean(isTimeSynced && expiresAt && expiresAt <= now);
       const isEnded = Boolean(roomData.isEnd);
       const isReset = Boolean(roomData.isReset || roomData.status === 'RESET');
       const hasNoMembers = memberUids.length === 0;
@@ -95,7 +101,7 @@ export class LobbySessionCoordinator {
           return {
             isAllowed: false,
             reason: kickReason,
-            message: "คุณถูกผู้ดูแลห้อง (GM) บังคับให้ออกจากห้องเกม และข้อมูลการเล่นทั้งหมดของคุณถูกรีเซ็ตเรียบร้อยแล้ว",
+            message: t('alert.kickedMsg'),
             roomExists: true
           };
         }
@@ -130,13 +136,25 @@ export class LobbySessionCoordinator {
       : null;
     const isReturning = Boolean(savedMember || (members && members[user?.uid]) || existingMemberByToken);
 
+    if (roomExists && !isReturning && hasActiveGM) {
+      const playerCount = Object.values(members || {}).filter(m => m && m.role === 'player').length;
+      if (playerCount >= maxPlayers) {
+        return {
+          isAllowed: false,
+          reason: 'ROOM_FULL',
+          maxPlayers,
+          roomExists: true
+        };
+      }
+    }
+
     if (!isReturning) {
       const isCapacityOk = await this.firebaseService.checkServerCapacity(GAME_CONFIG.SERVER_MAX_CONNECTIONS);
       if (!isCapacityOk) {
         return {
           isAllowed: false,
           reason: 'SERVER_FULL',
-          message: "เซิร์ฟเวอร์เต็ม (Server Full) มีผู้เล่นใช้งานเต็มความจุ 95 คนแล้ว โปรดรอให้มีผู้เล่นอื่นออกจากระบบ หรือลองใหม่ภายหลัง เพื่อป้องกันไม่ให้เกมของคนที่เล่นอยู่เกิดการสะดุดครับ"
+          message: t('alert.serverFullMsg')
         };
       }
     }

@@ -8,6 +8,7 @@
  */
 import { AlertModalService } from './AlertModalService.js';
 import { escapeHtml } from '../utils/htmlUtils.js';
+import { t } from './I18nService.js';
 
 export class BrowserSupportService {
   /**
@@ -45,15 +46,15 @@ export class BrowserSupportService {
 
     // 1. WebSocket (จำเป็นสำหรับการรับส่งข้อมูลเกม Real-time)
     if (!('WebSocket' in win)) {
-      missingFeatures.push('WebSocket (การเชื่อมต่อแบบเรียลไทม์)');
+      missingFeatures.push(t('browser.missingWebSocket'));
     }
 
     // 2. Storage APIs (จำเป็นสำหรับระบบเซสชันผู้เล่นและพอร์ตโฟลิโอ)
     if (!this.isStorageAvailable('localStorage', win)) {
-      missingFeatures.push('LocalStorage (การจัดเก็บข้อมูล)');
+      missingFeatures.push(t('browser.missingLocalStorage'));
     }
     if (!this.isStorageAvailable('sessionStorage', win)) {
-      missingFeatures.push('SessionStorage (การจัดเก็บเซสชัน)');
+      missingFeatures.push(t('browser.missingSessionStorage'));
     }
 
     // 3. Fetch API & Promises (จำเป็นสำหรับการเชื่อมต่อ API และฐานข้อมูล)
@@ -90,8 +91,8 @@ export class BrowserSupportService {
 
     console.warn("[BrowserSupportService] Unsupported browser features detected:", missingFeatures);
 
-    const title = "เบราว์เซอร์ไม่รองรับ";
-    const message = "เบราว์เซอร์ที่คุณกำลังใช้งานไม่รองรับคุณสมบัติที่จำเป็นสำหรับเกม Trade Hunter กรุณาเปิดใช้งานผ่าน Google Chrome, Safari, Microsoft Edge หรือ Firefox เวอร์ชันล่าสุด เพื่อประสิทธิภาพและความปลอดภัยในการเล่นเกม";
+    const title = t('browser.unsupportedTitle');
+    const message = t('browser.unsupportedMsg');
 
     // 1. ใช้ Renderer / AlertModalService ถ้ามี
     if (renderer && typeof renderer.showErrorAlert === 'function') {

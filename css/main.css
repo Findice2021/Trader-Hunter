@@ -49,7 +49,10 @@
 /* 14. นำเข้าไฟล์สไตล์หน้าโหลดตอนเปิดเว็บ (App Boot Loading Overlay) */
 @import 'app-loading.css';
 
-/* 15. นำเข้าไฟล์สไตล์ความเข้ากันได้สำหรับ iOS / Safari / WebKit */
+/* 15. นำเข้าไฟล์สไตล์ปุ่ม Toggle Switch สลับภาษา TH / EN */
+@import 'lang-toggle.css';
+
+/* 16. นำเข้าไฟล์สไตล์ความเข้ากันได้สำหรับ iOS / Safari / WebKit */
 @import 'ios-compat.css';
 
 /* --------------------------------------------------------------------------

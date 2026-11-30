@@ -50,7 +50,7 @@ export class ToastNotificationService {
       align-items: center;
       gap: 12px;
       padding: 10px 16px;
-      border-radius: 9999px;
+      border-radius: 20px;
       background: rgba(18, 18, 20, 0.88);
       border: 1px solid rgba(255, 255, 255, 0.12);
       backdrop-filter: blur(20px) saturate(180%);
@@ -74,7 +74,7 @@ export class ToastNotificationService {
         <div style="display: flex; align-items: center; gap: 6px;">
           <span style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; color: ${titleColor}; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${safeTitle}</span>
         </div>
-        <span style="font-size: 11px; font-weight: 500; color: rgba(235, 235, 245, 0.85); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${safeMessage}</span>
+        <span style="font-size: 11px; font-weight: 500; color: rgba(235, 235, 245, 0.85); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.35; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;">${safeMessage}</span>
       </div>
       <button class="toast-close-btn" style="background: rgba(255, 255, 255, 0.08); border: none; color: rgba(235, 235, 245, 0.6); font-size: 14px; font-weight: bold; cursor: pointer; width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; line-height: 1; flex-shrink: 0; transition: background 0.2s;">&times;</button>
     `;

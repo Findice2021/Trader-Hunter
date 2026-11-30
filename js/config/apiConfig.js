@@ -14,11 +14,14 @@ export const FIREBASE_CONFIG = {
 };
 
 export const API_ENDPOINTS = {
-  PUBLIC_IP: 'https://api.ipify.org?format=json'
+  PUBLIC_IP: 'https://api.ipify.org?format=json',
+  VERSION_MANIFEST: 'version.json'
 };
 
 export const NETWORK_TIMEOUTS = {
   FIRESTORE_MS: 8000,
   RTDB_MS: 8000,
-  PUBLIC_IP_MS: 2500
+  PUBLIC_IP_MS: 2500,
+  VERSION_CHECK_MS: 3000,
+  CACHE_REFRESH_MS: 4000
 };

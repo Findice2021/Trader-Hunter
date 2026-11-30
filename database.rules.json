@@ -11,15 +11,24 @@
         "$roomCode": {
           ".read": "auth != null",
           ".write": "auth != null && (!data.exists() || (!newData.exists() && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.child('members').exists() || data.child('status').val() === 'RESET' || (data.child('expiresAt').isNumber() && now > data.child('expiresAt').val()))) || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || newData.child('members/' + auth.uid).exists() || newData.child('gmTransferRequest/claimedBy').val() === auth.uid)",
+          "roomSettings": {
+            ".validate": "root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists() || (((!data.child('maxPlayers').exists() && !newData.child('maxPlayers').exists()) || data.child('maxPlayers').val() === newData.child('maxPlayers').val()) && ((!data.child('gameMode').exists() && !newData.child('gameMode').exists()) || data.child('gameMode').val() === newData.child('gameMode').val()))"
+          },
           "members": {
             "$uid": {
               ".write": "auth != null && (auth.uid === $uid || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists())",
-              ".validate": "newData.hasChildren(['role', 'displayName']) && (newData.child('role').val() === 'player' || newData.child('role').val() === 'game_master') && (data.child('role').val() === 'game_master' || newData.child('role').val() !== 'game_master' || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists() || data.parent().parent().child('gmTransferRequest/claimedBy').val() === $uid)"
+              ".validate": "newData.hasChildren(['role', 'displayName']) && (newData.child('role').val() === 'player' || newData.child('role').val() === 'game_master') && (data.child('role').val() === 'game_master' || newData.child('role').val() !== 'game_master' || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || !data.exists() || newData.parent().parent().child('gmTransferRequest/claimedBy').val() === $uid)",
+              "portfolio": {
+                "cash": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && (root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || (data.exists() && newData.val() === data.val()) || (!data.exists() && (newData.val() === 20000 || (data.parent().parent().child('backupPlayerProfile/portfolio/cash').isNumber() && newData.val() === data.parent().parent().child('backupPlayerProfile/portfolio/cash').val()) || (newData.parent().parent().child('sessionToken').isString() && root.child('traderHunter/gameRooms/' + $roomCode + '/savedMembers/' + data.parent().parent().child('sessionToken').val() + '/portfolio/cash').val() === newData.val()) || (newData.parent().parent().child('sessionToken').isString() && root.child('traderHunter/gameRooms/' + $roomCode + '/savedMembers/' + newData.parent().parent().child('sessionToken').val() + '/portfolio/cash').val() === newData.val()))))"
+                }
+              }
             }
           },
           "pendingOrders": {
             "$orderId": {
-              ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && !newData.exists()) || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master')"
+              ".write": "auth != null && ((!data.exists() && newData.child('uid').val() === auth.uid) || (data.exists() && data.child('uid').val() === auth.uid && !newData.exists()) || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master')",
+              ".validate": "newData.hasChildren(['uid', 'type', 'symbol']) && (newData.child('uid').val() === auth.uid || root.child('traderHunter/gameRooms/' + $roomCode + '/members/' + auth.uid + '/role').val() === 'game_master' || (data.exists() && data.child('uid').val() === newData.child('uid').val()))"
             }
           },
           "savedMembers": {

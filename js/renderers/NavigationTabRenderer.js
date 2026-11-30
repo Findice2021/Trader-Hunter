@@ -3,6 +3,8 @@
  * role-based UI controls visibility, and tab switching without duplicating tab state logic.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../services/I18nService.js';
+
 const TAB_BASE_CLASS = 'w-1/2 flex-1 py-3 text-center text-xs sm:text-sm font-bold';
 const TAB_TAIL_CLASS = 'transition-all uppercase tracking-wider';
 
@@ -90,7 +92,7 @@ export class NavigationTabRenderer {
         if (editPlayerNameBtn) editPlayerNameBtn.style.display = 'none';
       } else {
         userRoleBadge.className = 'text-[10px] md:text-xs font-black tracking-widest uppercase text-emerald-400 hover:underline cursor-pointer';
-        userRoleBadge.title = 'คลิกเพื่อแก้ไขชื่อผู้เล่น';
+        userRoleBadge.title = t('market.clickEditName');
         if (editPlayerNameBtn) editPlayerNameBtn.style.display = 'inline-flex';
       }
     }

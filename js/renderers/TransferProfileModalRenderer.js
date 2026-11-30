@@ -4,6 +4,7 @@
  * Adheres to Single Responsibility Principle (SRP).
  */
 import { escapeHtml } from '../utils/htmlUtils.js';
+import { t } from '../services/I18nService.js';
 
 export class TransferProfileModalRenderer {
   constructor() {
@@ -34,7 +35,7 @@ export class TransferProfileModalRenderer {
     // Render Step 1
     this.transferProfileOldList.innerHTML = '';
     if (offlinePlayers.length === 0) {
-      this.transferProfileOldList.innerHTML = '<div class="kick-player-empty text-center p-4 text-gray-500">ไม่มีตัวละครที่หลุดการเชื่อมต่อ</div>';
+      this.transferProfileOldList.innerHTML = `<div class="kick-player-empty text-center p-4 text-gray-500">${escapeHtml(t('modal.noOfflineProfile'))}</div>`;
     } else {
       offlinePlayers.forEach(player => {
         const safeInitial = escapeHtml((player.displayName || 'P').charAt(0).toUpperCase());
@@ -45,8 +46,8 @@ export class TransferProfileModalRenderer {
           <div class="kick-player-info">
             <div class="kick-player-avatar bg-gray-700">${safeInitial}</div>
             <div>
-              <div class="kick-player-name text-gray-400">${safeName} <span class="text-[10px] bg-red-900/50 text-red-400 px-1.5 py-0.5 rounded ml-1">Offline</span></div>
-              <div class="kick-player-stats">Cash: ${(player.portfolio?.cash || 0).toLocaleString('en-US')}</div>
+              <div class="kick-player-name text-gray-400">${safeName} <span class="text-[10px] bg-red-900/50 text-red-400 px-1.5 py-0.5 rounded ml-1">${escapeHtml(t('management.offlineTitle'))}</span></div>
+              <div class="kick-player-stats">${escapeHtml(t('management.cashLabel'))} ${(player.portfolio?.cash || 0).toLocaleString('en-US')}</div>
             </div>
           </div>
           <div class="kick-player-radio-indicator"></div>
@@ -69,7 +70,7 @@ export class TransferProfileModalRenderer {
     // Render Step 2
     this.transferProfileNewList.innerHTML = '';
     if (onlinePlayers.length === 0) {
-      this.transferProfileNewList.innerHTML = '<div class="kick-player-empty text-center p-4 text-gray-500">ไม่มีผู้เล่นออนไลน์ที่รับสิทธิ์ได้</div>';
+      this.transferProfileNewList.innerHTML = `<div class="kick-player-empty text-center p-4 text-gray-500">${escapeHtml(t('modal.noOnlinePlayer'))}</div>`;
     } else {
       onlinePlayers.forEach(player => {
         const safeInitial = escapeHtml((player.displayName || 'P').charAt(0).toUpperCase());

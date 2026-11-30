@@ -4,6 +4,8 @@
  * and fires Toast notifications and Sound cues without duplicate alerts.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../../services/I18nService.js';
+
 export class RoomNotificationDispatcher {
   constructor({ renderer, soundService }) {
     this.renderer = renderer;
@@ -27,18 +29,20 @@ export class RoomNotificationDispatcher {
     const myLastOrder = lastOrderMap[currentUid];
     if (myLastOrder && myLastOrder.timestamp && myLastOrder.timestamp !== this.prevProcessedTimestamp) {
       this.prevProcessedTimestamp = myLastOrder.timestamp;
+      const vol = myLastOrder.volume || 1;
+      const unitLabel = vol === 1 ? t('common.shareUnit') : t('common.shares');
       if (myLastOrder.status === 'APPROVED') {
         if (this.soundService) this.soundService.playApprove();
         this.renderer.showTopToast(
-          "ORDER APPROVED",
-          `คำสั่ง ${myLastOrder.type} หุ้น ${myLastOrder.symbol} (${myLastOrder.volume || 1} หุ้น) ได้รับการอนุมัติแล้ว`,
+          t('toast.orderApprovedTitle'),
+          t('toast.orderApprovedPlayer', { type: myLastOrder.type, symbol: myLastOrder.symbol, volume: vol, unit: unitLabel }),
           "approved"
         );
       } else if (myLastOrder.status === 'REJECTED') {
         if (this.soundService) this.soundService.playReject();
         this.renderer.showTopToast(
-          "ORDER REJECTED",
-          `คำสั่ง ${myLastOrder.type} หุ้น ${myLastOrder.symbol} (${myLastOrder.volume || 1} หุ้น) ถูกปฏิเสธโดย GM`,
+          t('toast.orderRejectedTitle'),
+          t('toast.orderRejectedPlayer', { type: myLastOrder.type, symbol: myLastOrder.symbol, volume: vol, unit: unitLabel }),
           "rejected"
         );
       }
@@ -50,8 +54,8 @@ export class RoomNotificationDispatcher {
       this.prevSalaryTimestamp = mySalary.timestamp;
       if (this.soundService) this.soundService.playReceiveMoney();
       this.renderer.showTopToast(
-        "SALARY RECEIVED",
-        `คุณได้รับเงินเดือนจำนวน ${Number(mySalary.amount || 10000).toLocaleString()} บาทจาก GM`,
+        t('toast.salaryReceivedTitle'),
+        t('toast.salaryReceivedMsg', { amount: Number(mySalary.amount || 10000).toLocaleString() }),
         "success"
       );
     }
@@ -62,8 +66,8 @@ export class RoomNotificationDispatcher {
       this.prevDividendTimestamp = myDividend.timestamp;
       if (this.soundService) this.soundService.playReceiveMoney();
       this.renderer.showTopToast(
-        "DIVIDEND RECEIVED",
-        `คุณได้รับเงินปันผลหุ้นจำนวน ${Number(myDividend.amount || 0).toLocaleString('en-US')} บาทจาก GM`,
+        t('toast.dividendReceivedTitle'),
+        t('toast.dividendReceivedMsg', { amount: Number(myDividend.amount || 0).toLocaleString('en-US') }),
         "success"
       );
     }
@@ -74,8 +78,8 @@ export class RoomNotificationDispatcher {
       this.prevDebtInterestTimestamp = myDebtInterest.timestamp;
       if (this.soundService) this.soundService.playReceiveMoney();
       this.renderer.showTopToast(
-        "DEBT INTEREST RECEIVED",
-        `คุณได้รับดอกเบี้ยเงินกู้จำนวน ${Number(myDebtInterest.amount || 0).toLocaleString('en-US')} บาทจาก GM`,
+        t('toast.debtInterestReceivedTitle'),
+        t('toast.debtInterestReceivedMsg', { amount: Number(myDebtInterest.amount || 0).toLocaleString('en-US') }),
         "success"
       );
     }
@@ -86,8 +90,8 @@ export class RoomNotificationDispatcher {
       this.prevExpenseTimestamp = myExpense.timestamp;
       if (this.soundService) this.soundService.playDownPrice();
       this.renderer.showTopToast(
-        "EXPENSE DEDUCTED",
-        `คุณถูกหักค่าใช้จ่ายจำนวน ${Number(myExpense.amount || 0).toLocaleString('en-US')} บาทโดย GM`,
+        t('toast.expenseDeductedTitle'),
+        t('toast.expenseDeductedPlayer', { amount: Number(myExpense.amount || 0).toLocaleString('en-US') }),
         "warning"
       );
     }
@@ -104,8 +108,8 @@ export class RoomNotificationDispatcher {
           const newOrder = orders[orderId];
           if (this.soundService) this.soundService.playWarning();
           this.renderer.showTopToast(
-            "NEW ORDER RECEIVED",
-            `${newOrder.username || 'ผู้เล่น'} ได้ส่งคำสั่ง ${newOrder.type} หุ้น ${newOrder.symbol}`,
+            t('toast.newOrderTitle'),
+            t('toast.newOrderMsg', { name: newOrder.username || t('common.player'), type: newOrder.type, symbol: newOrder.symbol }),
             "warning"
           );
         }

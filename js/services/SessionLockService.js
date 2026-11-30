@@ -3,6 +3,7 @@
  * Automatically kicks older tabs/sessions when a new tab joins the room on the same machine/IP.
  */
 import { API_ENDPOINTS, NETWORK_TIMEOUTS } from '../config/apiConfig.js';
+import { t } from './I18nService.js';
 
 export class SessionLockService {
   constructor() {
@@ -39,7 +40,7 @@ export class SessionLockService {
               this.currentRoomCode &&
               this.currentRoomCode === roomCode
             ) {
-              this.triggerKick("พบบัญชีนี้เปิดใช้งานในแท็บใหม่ เซสชันในแท็บนี้จึงถูกปิดลงโดยอัตโนมัติ", newUserId);
+              this.triggerKick(t('session.kickedSameMachine'), newUserId);
             }
           }
         };
@@ -62,7 +63,7 @@ export class SessionLockService {
               this.currentRoomCode &&
               this.currentRoomCode === data.roomCode
             ) {
-              this.triggerKick("พบบัญชีนี้เปิดใช้งานในแท็บใหม่ เซสชันในแท็บนี้จึงถูกปิดลงโดยอัตโนมัติ", data.newUserId);
+              this.triggerKick(t('session.kickedSameMachine'), data.newUserId);
             }
           } catch (e) {
             // ignore parse error
@@ -141,7 +142,7 @@ export class SessionLockService {
               data.userId === this.currentUserId && 
               !this.isKicked
             ) {
-              this.triggerKick("พบการเข้าเล่นจากแท็บหรืออุปกรณ์ใหม่ด้วยบัญชีนี้ เซสชันในแท็บนี้ถูกปิดลงโดยอัตโนมัติ", data.userId);
+              this.triggerKick(t('session.kickedRemote'), data.userId);
             }
           });
         }

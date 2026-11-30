@@ -122,7 +122,12 @@ export class RoomMaintenanceRepository {
       const roomCodes = await this._getRoomCodes(firestore);
       if (!roomCodes || roomCodes.length === 0) return;
 
-      const now = Date.now();
+      const isTimeSynced = typeof this.firebaseService?.isServerTimeSynced === 'function'
+        ? this.firebaseService.isServerTimeSynced()
+        : true;
+      const now = typeof this.firebaseService?.getServerNow === 'function'
+        ? this.firebaseService.getServerNow()
+        : Date.now();
 
       const promises = roomCodes.map(async (code) => {
         try {
@@ -130,8 +135,8 @@ export class RoomMaintenanceRepository {
           const snap = await get(roomRef);
           if (snap.exists()) {
             const data = snap.val();
-            // Delete if explicitly expired or reset
-            if (data.expiresAt && now > data.expiresAt) {
+            // Delete if explicitly expired (per synced server clock) or reset
+            if (isTimeSynced && data.expiresAt && now > data.expiresAt) {
               console.log(`[Garbage Collection] Purging expired room: ${code}`);
               await this.deleteRoomData(code);
             } else if (data.status === 'RESET' || data.isReset) {

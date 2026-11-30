@@ -1,6 +1,8 @@
 /**
  * TradeFormController - Handles Trade Form UI, Custom Dropdown, and BUY/SELL Tab Switching.
  */
+import { t } from '../../services/I18nService.js';
+
 export class TradeFormController {
   constructor(state, renderer) {
     this.state = state;
@@ -26,7 +28,7 @@ export class TradeFormController {
   setDropdownSelectedDisplay(dropdownSelectedContent, item) {
     if (!dropdownSelectedContent) return;
     if (!item) {
-      dropdownSelectedContent.innerHTML = `<span class="text-gray-500">Select Stock</span>`;
+      dropdownSelectedContent.innerHTML = `<span class="text-gray-500">${t('portfolio.selectStock')}</span>`;
       return;
     }
     const clone = item.cloneNode(true);
@@ -204,11 +206,11 @@ export class TradeFormController {
       if (!emptyState) {
         emptyState = document.createElement('div');
         emptyState.className = 'empty-state-item p-3 text-center text-xs text-gray-400 italic cursor-not-allowed';
-        emptyState.textContent = 'No stocks owned';
         dropdownOptions.appendChild(emptyState);
       }
+      emptyState.textContent = t('portfolio.noStocksOwned');
       tradeStockSelect.value = '';
-      dropdownSelectedContent.innerHTML = `<span class="text-gray-400 italic">No stocks owned</span>`;
+      dropdownSelectedContent.innerHTML = `<span class="text-gray-400 italic">${t('portfolio.noStocksOwned')}</span>`;
     } else {
       const emptyState = dropdownOptions.querySelector('.empty-state-item');
       if (emptyState) emptyState.remove();
@@ -232,7 +234,7 @@ export class TradeFormController {
       tradeTabBuy.classList.add('active');
       tradeTabSell.classList.remove('active');
       submitOrderBtn.className = "submit-order-btn buy-theme mt-4";
-      submitOrderBtn.textContent = "Place Buy Order";
+      submitOrderBtn.textContent = t('portfolio.placeBuyBtn');
       onOrderTypeChange('BUY');
     });
 
@@ -241,7 +243,7 @@ export class TradeFormController {
       tradeTabSell.classList.add('active');
       tradeTabBuy.classList.remove('active');
       submitOrderBtn.className = "submit-order-btn sell-theme mt-4";
-      submitOrderBtn.textContent = "Place Sell Order";
+      submitOrderBtn.textContent = t('portfolio.placeSellBtn');
       onOrderTypeChange('SELL');
     });
   }

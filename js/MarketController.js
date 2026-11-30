@@ -11,6 +11,7 @@ import { RoomSyncHandler } from './controllers/sync/RoomSyncHandler.js';
 import { AppLifecycleService } from './services/AppLifecycleService.js';
 import { RoomGovernanceController } from './controllers/room/RoomGovernanceController.js';
 import { RoomInviteController } from './controllers/room/RoomInviteController.js';
+import { i18n, t } from './services/I18nService.js';
 
 /**
  * MarketController - Main Facade Controller coordinating Lobby, Trading,
@@ -82,7 +83,8 @@ export class MarketController {
       playerSessionService: this.playerSessionService,
       onEvicted: (info) => this.handleEviction(info),
       onRoomExpired: () => this.handleRoomExpired(),
-      onResync: async (roomData, memberData) => this.handlePlayerResync(roomData, memberData)
+      onResync: async (roomData, memberData) => this.handlePlayerResync(roomData, memberData),
+      onLeaveRoom: () => this.roomGovernanceController.executeLeaveRoom()
     });
 
     this.isBeingKicked = false;
@@ -140,10 +142,48 @@ export class MarketController {
   }
 
   async init() {
-    this.renderer.setAppLoadingStatus?.('กำลังเตรียมหน้าล็อบบี้...');
+    this.renderer.setAppLoadingStatus?.(t('loading.preparingLobby'));
     this.renderer.ensureViewGraphButtons();
     this.renderer.applyBetaColors(this.state.originalCards);
     this.renderer.showLobby();
+    i18n.bindToggleButtons();
+
+    i18n.onChange(() => {
+      if (this.state.roomCode) {
+        const effectiveRole = this.state.isSpectating ? 'player' : this.state.role;
+        this.renderer.updateControlsVisibility(effectiveRole, this.state.playerName, this.state.gameMode);
+      }
+      if (this.renderer.priceGrid) {
+        this.renderer.priceGrid.querySelectorAll('.view-graph-btn').forEach(btn => {
+          btn.textContent = btn.classList.contains('active') ? t('graph.hide') : t('graph.view');
+        });
+      }
+      const tradeTabSell = document.getElementById('tradeTabSell');
+      const submitOrderBtn = document.getElementById('submitOrderBtn');
+      const isSellActive = Boolean(tradeTabSell && tradeTabSell.classList.contains('active'));
+      if (submitOrderBtn) {
+        submitOrderBtn.textContent = isSellActive ? t('portfolio.placeSellBtn') : t('portfolio.placeBuyBtn');
+      }
+      if (this.tradeController && this.tradeController.refreshDropdownOptions) {
+        this.tradeController.refreshDropdownOptions();
+      }
+      if (this.state.roomCode) {
+        if (this.state.role === 'game_master' && !this.state.isSpectating) {
+          this.refreshManagementView();
+        } else if (this.state.portfolio) {
+          const stats = this.state.getPortfolioStats();
+          const uid = this.firebaseService.getCurrentUser()?.uid || null;
+          this.renderer.updatePortfolioUI(stats, this.state.portfolio, this.state.boardStocks, this.state.pendingOrders, uid);
+          const debtData = TradeService.calculateDebtInstrumentsValue(this.state.portfolio?.debt);
+          this.renderer.updateDebtInstrumentsUI(
+            debtData,
+            async (key) => { await this.tradeController.submitDebtOrder('INVEST', key); },
+            async (key) => { await this.tradeController.submitDebtOrder('REDEEM', key); }
+          );
+          this.renderer.updatePlayerPendingOrdersUI(this.state.pendingOrders, uid);
+        }
+      }
+    });
 
     // Initialize machine & multi-tab session exclusivity listener
     if (this.sessionLockService) {
@@ -151,9 +191,6 @@ export class MarketController {
     }
 
     // 1. Bind Lobby Flow
-    // Fire and forget garbage collection on app load
-    this.firebaseService.garbageCollectExpiredRooms().catch(e => console.warn(e));
-
     const { inviteCode } = this.lobbyController.bindLobbyEntrance(
       (code) => {
         this.activateBoardRealtimeListener();
@@ -211,7 +248,7 @@ export class MarketController {
 
     // 4. Prefill previous room code during boot overlay or update QR invite status
     if (inviteCode) {
-      this.renderer.setAppLoadingStatus?.('กำลังเข้าสู่ห้องเกมจากลิงก์เชิญ...');
+      this.renderer.setAppLoadingStatus?.(t('loading.joiningInvite'));
     } else {
       await this.lobbyController.prefillLastActiveRoomCode({
         showLobbyChecking: false,
@@ -305,6 +342,7 @@ export class MarketController {
   }
 
   unsubscribeAll() {
+    this.firebaseService.cancelDisconnectCleanup?.(this.state.roomCode, this.firebaseService.getCurrentUser()?.uid);
     if (this.sessionLockService) {
       this.sessionLockService.cleanup();
     }
@@ -327,13 +365,13 @@ export class MarketController {
     this.renderer.showLobby();
     if (kickReason === 'ROOM_RESET' || isReset || isNotInMembers) {
       this.renderer.showErrorAlert(
-        "ห้องเกมได้รับการรีเซ็ต",
-        "ห้องเกมนี้ถูกรีเซ็ตข้อมูลทั้งหมดโดย GM ระบบได้นำคุณกลับสู่หน้าล็อบบี้แล้ว"
+        t('alert.roomResetTitle'),
+        t('alert.roomResetSingleMsg')
       );
     } else {
       this.renderer.showErrorAlert(
-        "ถูกให้ออกจากห้อง",
-        "คุณถูกผู้ดูแลห้อง (GM) บังคับให้ออกจากห้องเกม และข้อมูลการเล่นทั้งหมดของคุณถูกรีเซ็ตเรียบร้อยแล้ว"
+        t('alert.kickedTitle'),
+        t('alert.kickedMsg')
       );
     }
   }
@@ -357,8 +395,8 @@ export class MarketController {
       this.state.reset();
       this.renderer.showLobby();
       await this.renderer.showErrorAlert(
-        "SESSION DISCONNECTED",
-        reason || "เซสชันของคุณถูกตัดการเชื่อมต่อเนื่องจากมีการเข้าเล่นจากแท็บใหม่ด้วยบัญชีนี้"
+        t('alert.sessionDisconnectedTitle'),
+        reason || t('alert.sessionDisconnectedDefault')
       );
     } catch (e) {
       console.error("[MarketController] Error handling kicked session:", e);

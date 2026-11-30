@@ -384,6 +384,10 @@ html, body {
    -------------------------------------------------------------------------- */
 @media (max-height: 650px) and (max-width: 640px) {
   :root, #lobbyScreen {
+    --lobby-logo-y: 0px;
+    --lobby-character-y: -8px;
+    --lobby-code-box-y: -24px;
+    --lobby-joy-btn-y: -36px;
     --lobby-joy-btn-size: 145px;
     --lobby-joy-text-size: 1.2rem;
   }
@@ -422,6 +426,13 @@ html, body {
   }
   #lobbyScreen:has(#lobbyForm:focus-within) main {
     transform: translateY(-55px) !important;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 650px) {
+  #lobbyScreen.lobby-keyboard-active main,
+  #lobbyScreen:has(#lobbyForm:focus-within) main {
+    transform: translateY(-10px) !important;
   }
 }
 

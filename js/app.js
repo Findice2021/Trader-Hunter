@@ -4,8 +4,13 @@ import { MarketRenderer } from './MarketRenderer.js';
 import { MarketController } from './MarketController.js';
 import { InAppBrowserService } from './services/InAppBrowserService.js';
 import { BrowserSupportService } from './services/BrowserSupportService.js';
+import { VersionUpdateService } from './services/VersionUpdateService.js';
+import { i18n, t } from './services/I18nService.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
+  i18n.applyToDOM();
+  i18n.bindToggleButtons();
+
   // 1. Verify Browser feature support (WebSocket, Storage, Crypto, Fetch)
   const isSupported = BrowserSupportService.notifyIfUnsupported();
   if (!isSupported) {
@@ -26,18 +31,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const firebaseService = new FirebaseService();
   const state = new MarketState(originalCards);
   const renderer = new MarketRenderer();
+
+  // 3. Check deployed app version and clear stale browser caches before booting lobby/Firebase
+  const versionUpdateService = new VersionUpdateService();
+  renderer.setAppLoadingStatus(t('loading.checkingVersion'));
+  const updateResult = await versionUpdateService.checkAndApplyUpdate({
+    onStatus: (msg) => renderer.setAppLoadingStatus(msg)
+  });
+  if (updateResult && updateResult.reloaded) {
+    return;
+  }
+
   const controller = new MarketController(state, renderer, firebaseService);
   
   // Show lobby screen underneath the boot overlay so it is ready immediately on fade-out
   renderer.showLobby();
 
   try {
-    renderer.setAppLoadingStatus('กำลังเชื่อมต่อเซิร์ฟเวอร์...');
+    renderer.setAppLoadingStatus(t('loading.connecting'));
     await firebaseService.init();
     await controller.init();
+    versionUpdateService.bindLobbyAutoUpdate({ isInRoom: () => Boolean(state.roomCode) });
   } catch (error) {
     console.error("Initialization error:", error);
-    renderer.showErrorAlert("การเชื่อมต่อล้มเหลว", "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์หลักของ Firebase ได้");
+    renderer.showErrorAlert(t('alert.initFailedTitle'), t('alert.initFailedMsg'));
   } finally {
     renderer.hideAppLoading();
   }

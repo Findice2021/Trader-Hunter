@@ -4,6 +4,7 @@
  * Adheres to Single Responsibility Principle (SRP).
  */
 import { GAME_CONFIG } from '../../config/gameConfig.js';
+import { t } from '../../services/I18nService.js';
 
 export class RoomCountdownController {
   constructor({ state, renderer, firebaseService, playerSessionService, marketController }) {
@@ -18,19 +19,34 @@ export class RoomCountdownController {
     this.isHandlingExpiry = false;
   }
 
+  _getNow() {
+    return typeof this.firebaseService?.getServerNow === 'function'
+      ? this.firebaseService.getServerNow()
+      : Date.now();
+  }
+
+  _isTimeSynced() {
+    return typeof this.firebaseService?.isServerTimeSynced === 'function'
+      ? this.firebaseService.isServerTimeSynced()
+      : true;
+  }
+
   /**
    * Ensures room expiration is initialized (by GM) and starts the countdown UI.
    */
   syncExpiration(code, roomData) {
     if (!roomData.expiresAt) {
       if (this.state.role === 'game_master') {
-        const expiresAt = Date.now() + GAME_CONFIG.ROOM_TTL_MS;
+        const expiresAt = this._getNow() + GAME_CONFIG.ROOM_TTL_MS;
         this.roomExpiresAt = expiresAt;
         this.firebaseService.updateRoom(code, { expiresAt });
       }
     } else {
+      const changed = this.roomExpiresAt !== roomData.expiresAt;
       this.roomExpiresAt = roomData.expiresAt;
-      this.startRoomCountdownTimer(roomData.expiresAt);
+      if (changed || !this.roomTimerInterval) {
+        this.startRoomCountdownTimer(roomData.expiresAt);
+      }
     }
   }
 
@@ -48,9 +64,16 @@ export class RoomCountdownController {
     badge.style.display = 'block';
 
     const updateTimer = () => {
-      const remainingMs = expiresAt - Date.now();
+      const remainingMs = expiresAt - this._getNow();
       if (remainingMs <= 0) {
-        this.handleRoomExpired();
+        if (this._isTimeSynced()) {
+          this.handleRoomExpired();
+          return;
+        }
+        // Wait for server clock sync before declaring expiration on skewed local clocks
+        timerText.textContent = '00:00:00';
+        timerText.style.color = '#ff453a';
+        if (icon) icon.style.color = '#ff453a';
         return;
       }
 
@@ -93,15 +116,19 @@ export class RoomCountdownController {
     }
 
     const roomCode = this.state.roomCode;
+    const roleAtExpiry = this.state.role;
+    const now = this._getNow();
+    const isTimeSynced = this._isTimeSynced();
+
     if (this.marketController) {
       this.marketController.unsubscribeAll();
     }
 
-    const isExplicitReset = this.roomExpiresAt && Date.now() < this.roomExpiresAt;
-    const title = customTitle || (isExplicitReset ? "ROOM RESET" : "SESSION EXPIRED");
+    const isExplicitReset = this.roomExpiresAt && now < this.roomExpiresAt;
+    const title = customTitle || (isExplicitReset ? t('alert.roomResetToastTitle') : t('alert.sessionExpiredTitle'));
     const message = customMessage || (isExplicitReset
-      ? "ห้องเกมนี้ถูกรีเซ็ตข้อมูลทั้งหมดโดย GM ระบบกำลังนำท่านกลับสู่หน้าล็อบบี้..."
-      : "The 3-hour room session limit has expired. Returning to lobby...");
+      ? t('alert.roomResetCountdownMsg')
+      : t('alert.sessionExpiredMsg'));
 
     // 1. Display Modal Alert without OK button with 3.5s auto dismiss
     this.renderer.showAutoDismissModal(title, message, 3500);
@@ -109,8 +136,9 @@ export class RoomCountdownController {
     // 2. Wait for 3.5 seconds
     await new Promise(resolve => setTimeout(resolve, 3500));
 
-    // 3. Purge room data, reset state, and return to lobby
-    if (roomCode) {
+    // 3. Purge room data only when GM or server time confirms true expiration
+    const isServerExpired = Boolean(isTimeSynced && this.roomExpiresAt && this._getNow() >= this.roomExpiresAt);
+    if (roomCode && (roleAtExpiry === 'game_master' || isServerExpired)) {
       try {
         await this.firebaseService.deleteRoomData(roomCode);
       } catch (e) {

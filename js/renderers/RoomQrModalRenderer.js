@@ -3,6 +3,8 @@
  * Draws the QR (qrcode-generator, loaded from CDN as window.qrcode) and shows the room code / invite link.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../services/I18nService.js';
+
 export class RoomQrModalRenderer {
   constructor() {
     this.modal = document.getElementById('roomQrModal');
@@ -71,7 +73,7 @@ export class RoomQrModalRenderer {
     if (typeof window.qrcode !== 'function') {
       const msg = document.createElement('span');
       msg.className = 'room-qr-fallback';
-      msg.textContent = 'ไม่สามารถสร้าง QR Code ได้ ใช้รหัสห้องหรือลิงก์ด้านล่างแทน';
+      msg.textContent = t('modal.qrFallback');
       this.qrBox.appendChild(msg);
       return;
     }

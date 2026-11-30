@@ -65,6 +65,10 @@ body.has-iab-banner #lobbyScreen {
   padding-top: calc(60px + env(safe-area-inset-top, 0px)) !important;
 }
 
+body.has-iab-banner .lobby-lang-toggle-wrap {
+  top: calc(74px + env(safe-area-inset-top, 0px)) !important;
+}
+
 .page-shell {
   padding-top: calc(36px + env(safe-area-inset-top, 0px));
   padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
@@ -73,12 +77,20 @@ body.has-iab-banner #lobbyScreen {
   overscroll-behavior-y: contain;
 }
 
+body.has-iab-banner .page-shell {
+  padding-top: calc(88px + env(safe-area-inset-top, 0px));
+}
+
 @media (max-width: 640px) {
   .page-shell {
     padding-top: calc(16px + env(safe-area-inset-top, 0px));
     padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
     padding-left: calc(12px + env(safe-area-inset-left, 0px));
     padding-right: calc(12px + env(safe-area-inset-right, 0px));
+  }
+
+  body.has-iab-banner .page-shell {
+    padding-top: calc(82px + env(safe-area-inset-top, 0px));
   }
 }
 

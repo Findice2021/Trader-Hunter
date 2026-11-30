@@ -2,6 +2,8 @@
  * CardGridRenderer - Manages Stock Card Grid Rendering, Value Flashing Animations, Beta Colors, and Filter/Sort Button UIs.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../services/I18nService.js';
+
 export class CardGridRenderer {
   constructor(priceGrid, sectorPills, sortPriceBtn, sortBetaBtn = null, sortSizeBtn = null, sortSectorBtn = null, confirmModal = null) {
     this.priceGrid = priceGrid;
@@ -242,7 +244,7 @@ export class CardGridRenderer {
       if (!viewGraphBtn && symbolGroup && symbolGroup.parentElement) {
         viewGraphBtn = document.createElement('span');
         viewGraphBtn.className = 'view-graph-btn ml-1 sm:ml-2';
-        viewGraphBtn.textContent = 'View Graph';
+        viewGraphBtn.textContent = t('graph.view');
         symbolGroup.parentElement.appendChild(viewGraphBtn);
       }
     });

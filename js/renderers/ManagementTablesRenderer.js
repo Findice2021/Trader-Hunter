@@ -1,5 +1,6 @@
 import { TradeService } from '../services/TradeService.js';
 import { escapeHtml } from '../utils/htmlUtils.js';
+import { t } from '../services/I18nService.js';
 
 /**
  * ManagementTablesRenderer - Dedicated renderer responsible for GM Management tab tables
@@ -45,7 +46,7 @@ export class ManagementTablesRenderer {
     if (orderList.length === 0) {
       gmPendingOrdersBody.innerHTML = `
         <tr>
-          <td colspan="6" class="p-4 text-center text-gray-500">No pending orders to approve</td>
+          <td colspan="6" class="p-4 text-center text-gray-500">${escapeHtml(t('management.noPendingOrders'))}</td>
         </tr>
       `;
       return;
@@ -73,7 +74,7 @@ export class ManagementTablesRenderer {
 
       html += `
         <tr class="border-b border-gray-800 hover:bg-gray-850" data-order-id="${safeOrderId}">
-          <td class="p-3 text-center align-middle table-col-center"><div class="flex items-center justify-center gap-2 h-full"><button class="gm-approve-btn">Approve</button><button class="gm-reject-btn">Reject</button></div></td>
+          <td class="p-3 text-center align-middle table-col-center"><div class="flex items-center justify-center gap-2 h-full"><button class="gm-approve-btn">${escapeHtml(t('management.approveBtn'))}</button><button class="gm-reject-btn">${escapeHtml(t('management.rejectBtn'))}</button></div></td>
           <td class="p-3 font-semibold text-white align-middle text-left table-col-left">${safeUsername}</td>
           <td class="p-3 ${actionColor} align-middle text-left table-col-left">${safeType}</td>
           <td class="p-3 font-bold text-yellow-500 align-middle text-left table-col-left">${safeSymbol}</td>
@@ -120,7 +121,7 @@ export class ManagementTablesRenderer {
     if (memberList.length === 0) {
       gmPlayerSalaryBody.innerHTML = `
         <tr>
-          <td colspan="3" class="p-4 text-center text-gray-500">No players in room</td>
+          <td colspan="3" class="p-4 text-center text-gray-500">${escapeHtml(t('management.noPlayers'))}</td>
         </tr>
       `;
       return;
@@ -135,8 +136,8 @@ export class ManagementTablesRenderer {
 
       html += `
         <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${safeUid}">
-          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-salary-btn" data-uid="${safeUid}" title="Pay 10,000 Salary">Salary 10,000</button></div></td>
-          <td class="p-3 font-semibold text-white align-middle text-center"><div class="flex items-center justify-center">${(member.online !== false) ? `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #10b981; margin-right: 8px;" title="Online"></span>` : `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #ef4444; margin-right: 8px;" title="Offline"></span>`}${safeName}</div></td>
+          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-salary-btn" data-uid="${safeUid}" title="${escapeHtml(t('management.salaryBtnTitle', { amount: '10,000' }))}">${escapeHtml(t('management.salaryBtn', { amount: '10,000' }))}</button></div></td>
+          <td class="p-3 font-semibold text-white align-middle text-center"><div class="flex items-center justify-center">${(member.online !== false) ? `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #10b981; margin-right: 8px;" title="${escapeHtml(t('management.onlineTitle'))}"></span>` : `<span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #ef4444; margin-right: 8px;" title="${escapeHtml(t('management.offlineTitle'))}"></span>`}${safeName}</div></td>
           <td class="p-3 text-emerald-400 font-semibold align-middle text-center font-mono">${formattedCash}</td>
         </tr>
       `;
@@ -169,7 +170,7 @@ export class ManagementTablesRenderer {
 
     if (memberList.length === 0) {
       financePlayerList.innerHTML = `
-        <div class="kick-player-empty">No players in room</div>
+        <div class="kick-player-empty">${escapeHtml(t('management.noPlayers'))}</div>
       `;
       return;
     }
@@ -199,7 +200,7 @@ export class ManagementTablesRenderer {
           <div class="kick-player-avatar">${safeInitial}</div>
           <div>
             <div class="kick-player-name">${safeName}</div>
-            <div class="kick-player-stats">Cash: ${formattedCash}</div>
+            <div class="kick-player-stats">${escapeHtml(t('management.cashLabel'))} ${formattedCash}</div>
           </div>
         </div>
         <div class="kick-player-radio-indicator"></div>
@@ -280,7 +281,7 @@ export class ManagementTablesRenderer {
     if (memberList.length === 0) {
       gmPlayerDividendBody.innerHTML = `
         <tr>
-          <td colspan="3" class="p-4 text-center text-gray-500">No players in room</td>
+          <td colspan="3" class="p-4 text-center text-gray-500">${escapeHtml(t('management.noPlayers'))}</td>
         </tr>
       `;
       return;
@@ -313,7 +314,7 @@ export class ManagementTablesRenderer {
       if (activeParts.length > 0) {
         holdingsSummaryText = `<span class="text-gray-300 font-medium">${activeParts.join(', ')}</span>`;
       } else {
-        holdingsSummaryText = `<span class="text-gray-500 italic">No stocks held</span>`;
+        holdingsSummaryText = `<span class="text-gray-500 italic">${escapeHtml(t('management.noStocksHeld'))}</span>`;
       }
 
       const hasDividend = dividendData.totalDividend > 0;
@@ -324,7 +325,7 @@ export class ManagementTablesRenderer {
 
       html += `
         <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${safeUid}">
-          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-dividend-btn ${dividendBtnState}" data-uid="${safeUid}" title="Pay ${formattedDividend} Dividend">Dividend ${formattedDividend}</button></div></td>
+          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-dividend-btn ${dividendBtnState}" data-uid="${safeUid}" title="${escapeHtml(t('management.dividendBtnTitle', { amount: formattedDividend }))}">${escapeHtml(t('management.dividendBtn', { amount: formattedDividend }))}</button></div></td>
           <td class="p-3 font-semibold text-white align-middle text-center">${safeName}</td>
           <td class="p-3 align-middle text-center">${holdingsSummaryText}</td>
         </tr>
@@ -362,7 +363,7 @@ export class ManagementTablesRenderer {
     if (memberList.length === 0) {
       gmPlayerDebtInterestBody.innerHTML = `
         <tr>
-          <td colspan="3" class="p-4 text-center text-gray-500">No players in room</td>
+          <td colspan="3" class="p-4 text-center text-gray-500">${escapeHtml(t('management.noPlayers'))}</td>
         </tr>
       `;
       return;
@@ -378,7 +379,7 @@ export class ManagementTablesRenderer {
         const parts = debtInterestData.breakdown.map(item => `${item.volume}x ${item.name}`);
         debtHoldingsText = `<span class="text-gray-300 font-medium">${parts.join(', ')}</span>`;
       } else {
-        debtHoldingsText = `<span class="text-gray-500 italic">No debt held</span>`;
+        debtHoldingsText = `<span class="text-gray-500 italic">${escapeHtml(t('management.noDebtHeld'))}</span>`;
       }
 
       const hasInterest = debtInterestData.totalInterest > 0;
@@ -389,7 +390,7 @@ export class ManagementTablesRenderer {
 
       html += `
         <tr class="border-b border-gray-800 hover:bg-gray-850" data-player-uid="${safeUid}">
-          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-debt-interest-btn ${interestBtnState}" data-uid="${safeUid}" title="Pay ${formattedInterest} Interest">Interest ${formattedInterest}</button></div></td>
+          <td class="p-3 text-center align-middle"><div class="flex items-center justify-center"><button type="button" class="gm-debt-interest-btn ${interestBtnState}" data-uid="${safeUid}" title="${escapeHtml(t('management.interestBtnTitle', { amount: formattedInterest }))}">${escapeHtml(t('management.interestBtn', { amount: formattedInterest }))}</button></div></td>
           <td class="p-3 font-semibold text-white align-middle text-center">${safeName}</td>
           <td class="p-3 align-middle text-center">${debtHoldingsText}</td>
         </tr>

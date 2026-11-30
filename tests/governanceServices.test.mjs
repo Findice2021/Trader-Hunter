@@ -16,6 +16,54 @@ describe('Governance & Invite Services', () => {
     assert.equal(GMHandoverService.getNextAvailablePlayerName(members), 'Player_2');
   });
 
+  it('GMHandoverService.demoteGmInRoomData restores backup profile and falls back to Player_N', () => {
+    const roomWithBackup = {
+      members: {
+        gm1: {
+          role: 'game_master',
+          displayName: 'GM',
+          sessionToken: 'tok_gm',
+          backupPlayerProfile: {
+            displayName: 'Alice',
+            portfolio: { cash: 32000, stocks: { KTF: { volume: 2, avgPrice: 500 } } }
+          }
+        },
+        p1: { role: 'player', displayName: 'Player_1' }
+      },
+      savedMembers: {
+        tok_gm: {
+          role: 'game_master',
+          displayName: 'GM',
+          portfolio: null,
+          backupPlayerProfile: { displayName: 'Alice' }
+        }
+      }
+    };
+
+    assert.equal(GMHandoverService.demoteGmInRoomData(roomWithBackup, 'gm1'), true);
+    assert.equal(roomWithBackup.members.gm1.role, 'player');
+    assert.equal(roomWithBackup.members.gm1.displayName, 'Alice');
+    assert.equal(roomWithBackup.members.gm1.portfolio.cash, 32000);
+    assert.equal(roomWithBackup.members.gm1.backupPlayerProfile, null);
+    assert.equal(roomWithBackup.savedMembers.tok_gm.role, 'player');
+    assert.equal(roomWithBackup.savedMembers.tok_gm.displayName, 'Alice');
+    assert.equal(roomWithBackup.savedMembers.tok_gm.portfolio.cash, 32000);
+    assert.equal(roomWithBackup.savedMembers.tok_gm.backupPlayerProfile, null);
+
+    const roomWithoutBackup = {
+      members: {
+        gm1: { role: 'game_master', displayName: 'GM' },
+        p1: { role: 'player', displayName: 'Player_1' }
+      }
+    };
+
+    assert.equal(GMHandoverService.demoteGmInRoomData(roomWithoutBackup, 'gm1'), true);
+    assert.equal(roomWithoutBackup.members.gm1.role, 'player');
+    assert.equal(roomWithoutBackup.members.gm1.displayName, 'Player_2');
+    assert.equal(roomWithoutBackup.members.gm1.portfolio.cash, 20000);
+    assert.equal(GMHandoverService.demoteGmInRoomData(roomWithoutBackup, 'missing'), false);
+  });
+
   it('PlayerKickService builds complete atomic purge updates', () => {
     const roomData = {
       members: {

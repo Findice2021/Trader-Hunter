@@ -1,5 +1,6 @@
 import { ref, get, update, runTransaction } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js';
 import { PlayerKickService } from '../services/PlayerKickService.js';
+import { GMHandoverService } from '../services/GMHandoverService.js';
 
 /**
  * GovernanceRepository - Manages Realtime Database operations for GM election,
@@ -24,20 +25,39 @@ export class GovernanceRepository {
     return await get(roomRef);
   }
 
-  // Realtime Database: Trigger GM election request manually
+  // Realtime Database: Trigger GM election request atomically (prevents multi-client write storm)
   async triggerGMTransfer(roomCode) {
     if (!roomCode) return;
     try {
-      const roomRef = this.getRoomRef(roomCode);
-      await update(roomRef, {
-        gmTransferRequest: {
+      const gmTransferRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/gmTransferRequest`);
+      await runTransaction(gmTransferRef, (current) => {
+        if (current && current.active && !current.claimedBy) {
+          return;
+        }
+        return {
           active: true,
           claimedBy: null,
           timestamp: Date.now()
-        }
-      });
+        };
+      }, { applyLocally: false });
     } catch (e) {
       console.error("[GovernanceRepository] Failed to trigger GM transfer:", e);
+    }
+  }
+
+  // Realtime Database: Clear stale active unclaimed GM transfer request atomically
+  async clearGMTransferRequest(roomCode) {
+    if (!roomCode) return;
+    try {
+      const gmTransferRef = ref(this.realtimeDb, `traderHunter/gameRooms/${roomCode}/gmTransferRequest`);
+      await runTransaction(gmTransferRef, (current) => {
+        if (!current || !current.active || current.claimedBy) {
+          return;
+        }
+        return null;
+      }, { applyLocally: false });
+    } catch (e) {
+      console.warn("[GovernanceRepository] Failed to clear GM transfer request:", e);
     }
   }
 
@@ -50,15 +70,21 @@ export class GovernanceRepository {
       if (currentData === null) return currentData;
 
       const members = currentData.members || {};
-      const currentGM = Object.values(members).find(m => m && m.role === 'game_master');
-      
-      // If GM already exists, claim fails
-      if (currentGM) {
+      const onlineGM = Object.values(members).find(m => m && m.role === 'game_master' && m.online !== false);
+
+      // If an online GM already exists, claim fails
+      if (onlineGM) {
         return;
       }
 
       if (!members[userId]) {
         return;
+      }
+
+      // Demote any offline GM back to player before promoting the new GM
+      const offlineGmEntry = Object.entries(members).find(([uid, m]) => uid !== userId && m && m.role === 'game_master');
+      if (offlineGmEntry) {
+        GMHandoverService.demoteGmInRoomData(currentData, offlineGmEntry[0]);
       }
 
       // Preserve player profile before promoting to GM so it can be restored later
@@ -73,6 +99,8 @@ export class GovernanceRepository {
       members[userId].role = 'game_master';
       members[userId].displayName = 'GM';
       members[userId].portfolio = null;
+      members[userId].online = true;
+      members[userId].disconnectedAt = null;
 
       // Also update savedMembers if sessionToken is present
       if (currentData.savedMembers && members[userId].sessionToken) {
@@ -285,41 +313,7 @@ export class GovernanceRepository {
       // 2. Find and demote the current GM (if any) back to player
       const currentGmEntry = Object.entries(members).find(([, m]) => m && m.role === 'game_master');
       if (currentGmEntry) {
-        const [gmUid, gmData] = currentGmEntry;
-        const backup = gmData.backupPlayerProfile;
-
-        if (backup) {
-          // Restore GM's original player profile
-          currentData.members[gmUid].role = 'player';
-          currentData.members[gmUid].displayName = backup.displayName || 'Player';
-          currentData.members[gmUid].portfolio = backup.portfolio
-            ? JSON.parse(JSON.stringify(backup.portfolio))
-            : { cash: 20000 };
-          currentData.members[gmUid].backupPlayerProfile = null;
-        } else {
-          // No backup — assign auto name and fresh portfolio
-          const existingNames = new Set(
-            Object.entries(members)
-              .filter(([uid, m]) => uid !== gmUid && m && m.role === 'player' && m.displayName)
-              .map(([, m]) => m.displayName)
-          );
-          let nextIdx = 1;
-          while (existingNames.has(`Player_${nextIdx}`)) nextIdx++;
-
-          currentData.members[gmUid].role = 'player';
-          currentData.members[gmUid].displayName = `Player_${nextIdx}`;
-          currentData.members[gmUid].portfolio = { cash: 20000 };
-          currentData.members[gmUid].backupPlayerProfile = null;
-        }
-
-        // Sync savedMembers for former GM
-        if (currentData.savedMembers && gmData.sessionToken && currentData.savedMembers[gmData.sessionToken]) {
-          const sTok = gmData.sessionToken;
-          currentData.savedMembers[sTok].role = 'player';
-          currentData.savedMembers[sTok].displayName = currentData.members[gmUid].displayName;
-          currentData.savedMembers[sTok].portfolio = currentData.members[gmUid].portfolio;
-          currentData.savedMembers[sTok].backupPlayerProfile = null;
-        }
+        GMHandoverService.demoteGmInRoomData(currentData, currentGmEntry[0]);
       }
 
       // 3. Promote claiming player to GM
@@ -327,6 +321,8 @@ export class GovernanceRepository {
       currentData.members[claimingUid].role = 'game_master';
       currentData.members[claimingUid].displayName = 'GM';
       currentData.members[claimingUid].portfolio = null;
+      currentData.members[claimingUid].online = true;
+      currentData.members[claimingUid].disconnectedAt = null;
 
       // Clear pending orders of claiming player
       if (currentData.pendingOrders) {

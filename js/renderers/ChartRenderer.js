@@ -1,6 +1,8 @@
 /**
  * ChartRenderer - Handles HTML5 Canvas 2D Trendline Drawing, Grid Rendering, Baseline Tracing, and Interactive Timeline Events.
  */
+import { t } from '../services/I18nService.js';
+
 export class ChartRenderer {
   constructor(rendererRef) {
     this.rendererRef = rendererRef;
@@ -336,7 +338,7 @@ export class ChartRenderer {
       chartContainer.classList.remove('expanded');
       if (viewGraphBtn) {
         viewGraphBtn.classList.remove('active');
-        viewGraphBtn.textContent = 'View Graph';
+        viewGraphBtn.textContent = t('graph.view');
       }
       setTimeout(() => {
         chartContainer.style.display = 'none';
@@ -354,7 +356,7 @@ export class ChartRenderer {
               otherChart.classList.remove('expanded');
               if (otherBtn) {
                 otherBtn.classList.remove('active');
-                otherBtn.textContent = 'View Graph';
+                otherBtn.textContent = t('graph.view');
               }
               otherChart.style.display = 'none';
             }
@@ -368,7 +370,7 @@ export class ChartRenderer {
       
       if (viewGraphBtn) {
         viewGraphBtn.classList.add('active');
-        viewGraphBtn.textContent = 'Hide Graph';
+        viewGraphBtn.textContent = t('graph.hide');
       }
       
       const currentPrice = history[history.length - 1] || startPrice;

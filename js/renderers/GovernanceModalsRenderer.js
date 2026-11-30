@@ -4,6 +4,7 @@
  */
 import { escapeHtml } from '../utils/htmlUtils.js';
 import { TransferProfileModalRenderer } from './TransferProfileModalRenderer.js';
+import { t } from '../services/I18nService.js';
 
 export class GovernanceModalsRenderer {
   constructor() {
@@ -99,7 +100,7 @@ export class GovernanceModalsRenderer {
     }
 
     if (players.length === 0) {
-      listContainer.innerHTML = `<div class="gm-transfer-empty">ไม่มีผู้เล่นอื่นในห้องขณะนี้ (ต้องการผู้เล่นอย่างน้อย 1 คนเพื่อส่งมอบตำแหน่ง)</div>`;
+      listContainer.innerHTML = `<div class="gm-transfer-empty">${escapeHtml(t('modal.emptyTransferList'))}</div>`;
     } else {
       players.forEach(player => {
         const item = document.createElement('div');
@@ -115,7 +116,7 @@ export class GovernanceModalsRenderer {
             <div class="gm-transfer-avatar">${safeInitial}</div>
             <div>
               <div class="gm-transfer-player-name">${safeName}</div>
-              <div class="gm-transfer-player-stats">Cash: ${cashFormatted} </div>
+              <div class="gm-transfer-player-stats">${escapeHtml(t('management.cashLabel'))} ${cashFormatted} </div>
             </div>
           </div>
           <div class="gm-transfer-radio-indicator"></div>
@@ -227,7 +228,7 @@ export class GovernanceModalsRenderer {
     }
 
     if (this.currentKickEligiblePlayers.length === 0) {
-      listContainer.innerHTML = `<div class="kick-player-empty">ไม่มีผู้เล่นอื่นในห้องขณะนี้ (ไม่พบผู้เล่นที่สามารถบังคับออกได้)</div>`;
+      listContainer.innerHTML = `<div class="kick-player-empty">${escapeHtml(t('modal.emptyKickList'))}</div>`;
       return;
     }
 
@@ -248,7 +249,7 @@ export class GovernanceModalsRenderer {
           <div class="kick-player-avatar">${safeInitial}</div>
           <div>
             <div class="kick-player-name">${safeName}</div>
-            <div class="kick-player-stats">Cash: ${cashFormatted} </div>
+            <div class="kick-player-stats">${escapeHtml(t('management.cashLabel'))} ${cashFormatted} </div>
           </div>
         </div>
         <div class="kick-player-radio-indicator"></div>
@@ -290,7 +291,7 @@ export class GovernanceModalsRenderer {
     const handleConfirm = () => {
       if (!this.selectedKickPlayerUid) return;
       const targetUid = this.selectedKickPlayerUid;
-      const targetPlayer = this.currentKickEligiblePlayers.find(p => p.uid === targetUid) || { uid: targetUid, displayName: 'ผู้เล่น' };
+      const targetPlayer = this.currentKickEligiblePlayers.find(p => p.uid === targetUid) || { uid: targetUid, displayName: t('common.player') };
       const callback = this.onKickPlayerConfirmCallback;
       this.hideKickPlayerModal();
       if (typeof callback === 'function') {

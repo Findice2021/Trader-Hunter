@@ -2,6 +2,7 @@ import { TradeService } from '../services/TradeService.js';
 import { NumberAnimationService } from '../services/NumberAnimationService.js';
 import { ManagementTablesRenderer } from './ManagementTablesRenderer.js';
 import { escapeHtml } from '../utils/htmlUtils.js';
+import { t } from '../services/I18nService.js';
 
 /**
  * PortfolioRenderer - Manages Player Portfolio Assets Table, PnL Summaries,
@@ -83,7 +84,7 @@ export class PortfolioRenderer {
       if (symbols.length === 0) {
         holdingsTableBody.innerHTML = `
           <tr>
-            <td colspan="6" class="text-center py-6 text-gray-500 font-medium">No assets in portfolio</td>
+            <td colspan="6" class="text-center py-6 text-gray-500 font-medium">${escapeHtml(t('portfolio.noAssets'))}</td>
           </tr>
         `;
         return;
@@ -153,7 +154,7 @@ export class PortfolioRenderer {
     if (myOrders.length === 0) {
       playerPendingOrdersBody.innerHTML = `
         <tr>
-          <td colspan="4" class="text-center py-4 text-gray-500 font-medium">No pending orders</td>
+          <td colspan="4" class="text-center py-4 text-gray-500 font-medium">${escapeHtml(t('portfolio.noPending'))}</td>
         </tr>
       `;
       return;
@@ -184,7 +185,7 @@ export class PortfolioRenderer {
           <td class="align-middle text-center table-col-center font-mono">${orderPrice.toLocaleString('en-US')}</td>
           <td class="align-middle text-center table-col-center">
             <span class="text-yellow-400 font-bold text-[11px] uppercase tracking-wider">
-              PENDING
+              ${escapeHtml(t('portfolio.statusPending'))}
             </span>
           </td>
         </tr>
@@ -206,12 +207,12 @@ export class PortfolioRenderer {
 
       html += `
         <tr class="border-b border-gray-800 hover:bg-gray-850">
-          <td class="p-3 text-center align-middle table-col-center"><div class="flex items-center justify-center gap-3 h-full"><button type="button" class="debt-invest-btn" data-key="${item.key}">Invest</button><button type="button" class="debt-redeem-btn ${canRedeem ? '' : 'opacity-40'}" data-key="${item.key}">Redeem</button></div></td>
+          <td class="p-3 text-center align-middle table-col-center"><div class="flex items-center justify-center gap-3 h-full"><button type="button" class="debt-invest-btn" data-key="${item.key}">${escapeHtml(t('portfolio.investBtn'))}</button><button type="button" class="debt-redeem-btn ${canRedeem ? '' : 'opacity-40'}" data-key="${item.key}">${escapeHtml(t('portfolio.redeemBtn'))}</button></div></td>
           <td class="p-3 font-semibold text-white align-middle text-left table-col-left">${item.name}</td>
           <td class="p-3 text-gray-300 font-mono align-middle text-center table-col-center">${formattedUnitPrice}</td>
           <td class="p-3 font-bold ${item.volume > 0 ? 'text-indigo-400' : 'text-gray-500'} align-middle text-center table-col-center font-mono">${item.volume}</td>
           <td class="p-3 font-semibold text-white align-middle text-center table-col-center font-mono">${formattedTotalVal}</td>
-          <td class="p-3 text-white font-semibold align-middle text-center table-col-center font-mono">+${formattedInterest} / unit</td>
+          <td class="p-3 text-white font-semibold align-middle text-center table-col-center font-mono">+${formattedInterest} ${escapeHtml(t('portfolio.perUnitSuffix'))}</td>
         </tr>
       `;
     });

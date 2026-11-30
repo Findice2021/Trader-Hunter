@@ -3,6 +3,8 @@
  * preset/custom amount controls, validation, and expense deduction submission.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../../services/I18nService.js';
+
 export class FinanceModalController {
   constructor({ renderer, tradeController, onRefreshManagement = null }) {
     this.renderer = renderer;
@@ -41,11 +43,11 @@ export class FinanceModalController {
 
         if (selectedUid && !isNaN(amount) && amount > 0) {
           this.renderer.confirmFinanceModalBtn.disabled = true;
-          this.renderer.confirmFinanceModalBtn.textContent = 'กำลังหักเงิน...';
+          this.renderer.confirmFinanceModalBtn.textContent = t('modal.financeDeducting');
 
           await this.tradeController.deductPlayerExpense(selectedUid, amount);
 
-          this.renderer.confirmFinanceModalBtn.textContent = 'ยืนยัน';
+          this.renderer.confirmFinanceModalBtn.textContent = t('common.confirm');
           this.resetSelectionUI();
 
           if (typeof this.onRefreshManagement === 'function') {

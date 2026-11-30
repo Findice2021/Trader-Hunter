@@ -1,6 +1,7 @@
 import { DragScrollService } from '../services/DragScrollService.js';
 import { PriceControlHandler } from './board/PriceControlHandler.js';
 import { DangerZoneHandler } from './board/DangerZoneHandler.js';
+import { t } from '../services/I18nService.js';
 
 /**
  * MarketBoardController - Facade Controller managing Sector Filtering, Sorting,
@@ -24,10 +25,23 @@ export class MarketBoardController {
       marketController: this.marketController,
       playerSessionService: this.playerSessionService,
       onPriceReset: () => this.updateViewGrid(),
-      onBecomeGM: () => {
+      onBecomeGM: async () => {
         this.state.setRole('game_master');
         this.state.setPlayerName('GM');
+        this.state.isSpectating = false;
+        this.renderer.hideGMTransferModal();
         this.renderer.updateControlsVisibility('game_master', 'GM', this.state.gameMode);
+        if (this.renderer.spectatorToggleBtn) {
+          this.renderer.spectatorToggleBtn.style.display = 'block';
+        }
+        this.renderer.updateSpectatorButtonUI(false);
+        const uid = this.firebaseService.getCurrentUser()?.uid;
+        if (this.state.roomCode && uid) {
+          this.firebaseService.configureDisconnectCleanup(this.state.roomCode, uid, true);
+        }
+        if (this.marketController) {
+          await this.marketController.refreshManagementView();
+        }
       }
     });
   }
@@ -252,7 +266,7 @@ export class MarketBoardController {
         chartContainer.classList.remove('expanded');
         if (viewGraphBtn) {
           viewGraphBtn.classList.remove('active');
-          viewGraphBtn.textContent = 'View Graph';
+          viewGraphBtn.textContent = t('graph.view');
         }
         chartContainer.style.display = 'none';
       }

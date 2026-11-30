@@ -5,6 +5,7 @@
  */
 import { ClipboardService } from './ClipboardService.js';
 import { escapeHtml } from '../utils/htmlUtils.js';
+import { i18n, t } from './I18nService.js';
 
 export class InAppBrowserService {
   constructor() {
@@ -84,11 +85,13 @@ export class InAppBrowserService {
 
     const isAndroid = this.detection.isAndroid;
     const isIOS = this.detection.isIOS;
-    const appName = this.detection.appName || 'แอป';
+    const appName = this.detection.appName || t('iab.defaultApp');
 
-    // สร้าง Intent URL สำหรับ Android Chrome
+    // สร้าง Intent URL พร้อม browser_fallback_url เพื่อรองรับ Android หลายยี่ห้อ (ไม่ผูกแค่ Chrome)
     const currentUrl = window.location.href;
-    const chromeIntentUrl = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=https;package=com.android.chrome;end`;
+    const scheme = (window.location.protocol || 'https:').replace(':', '') || 'https';
+    const fallbackUrl = encodeURIComponent(currentUrl);
+    const chromeIntentUrl = `intent://${window.location.host}${window.location.pathname}${window.location.search}#Intent;scheme=${scheme};S.browser_fallback_url=${fallbackUrl};end`;
     const safeAppName = escapeHtml(appName);
     const safeChromeIntentUrl = escapeHtml(chromeIntentUrl);
 
@@ -96,13 +99,16 @@ export class InAppBrowserService {
     if (isAndroid) {
       actionBtnHtml = `
         <a href="${safeChromeIntentUrl}" class="iab-btn-primary" id="iabOpenChromeBtn">
-          เปิดใน Chrome
+          ${t('iab.openChrome')}
         </a>
+        <button type="button" class="iab-btn-secondary" id="iabCopyLinkBtn">
+          ${t('iab.copyLink')}
+        </button>
       `;
     } else {
       actionBtnHtml = `
         <button type="button" class="iab-btn-primary" id="iabCopyLinkBtn">
-          คัดลอกลิงก์ 📋
+          ${t('iab.copyLink')}
         </button>
       `;
     }
@@ -116,17 +122,15 @@ export class InAppBrowserService {
         </div>
         <div class="iab-text-area">
           <div class="iab-title">
-            เปิดผ่าน ${safeAppName}
+            ${t('iab.openedVia', { appName: safeAppName })}
           </div>
           <p class="iab-desc">
-            ${isIOS 
-              ? "เพื่อการเล่นเกมแบบไม่สะดุด แตะปุ่ม <b>⋯</b> ที่มุมขวาบน แล้วเลือก <b>'เปิดใน Safari'</b>" 
-              : "เพื่อการเล่นเกมแบบไม่สะดุด แนะนำให้เปิดด้วยเบราว์เซอร์หลัก (Chrome / Safari)"}
+            ${isIOS ? t('iab.descIos') : t('iab.descOther')}
           </p>
         </div>
         <div class="iab-actions">
           ${actionBtnHtml}
-          <button type="button" class="iab-btn-close" id="iabDismissBtn" aria-label="ปิดการแจ้งเตือน">
+          <button type="button" class="iab-btn-close" id="iabDismissBtn" aria-label="${escapeHtml(t('iab.dismissAria'))}">
             <svg xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
@@ -144,20 +148,36 @@ export class InAppBrowserService {
       copyBtn.addEventListener('click', async () => {
         const copied = await ClipboardService.copyText(currentUrl);
         if (copied) {
-          copyBtn.textContent = 'คัดลอกแล้ว! ✅';
+          copyBtn.textContent = t('iab.copied');
           setTimeout(() => {
-            if (copyBtn) copyBtn.textContent = 'คัดลอกลิงก์ 📋';
+            if (copyBtn) copyBtn.textContent = t('iab.copyLink');
           }, 2500);
         } else {
-          copyBtn.textContent = 'คัดลอกไม่สำเร็จ ⚠️';
+          copyBtn.textContent = t('iab.copyFailed');
         }
       });
     }
+
+    const unsubIab = i18n.onChange(() => {
+      const currentBanner = document.getElementById('iabGuideBanner');
+      if (!currentBanner) return;
+      const titleEl = currentBanner.querySelector('.iab-title');
+      const descEl = currentBanner.querySelector('.iab-desc');
+      const openChromeEl = document.getElementById('iabOpenChromeBtn');
+      const copyLinkEl = document.getElementById('iabCopyLinkBtn');
+      const dismissEl = document.getElementById('iabDismissBtn');
+      if (titleEl) titleEl.textContent = t('iab.openedVia', { appName: this.detection.appName || t('iab.defaultApp') });
+      if (descEl) descEl.innerHTML = isIOS ? t('iab.descIos') : t('iab.descOther');
+      if (openChromeEl) openChromeEl.textContent = t('iab.openChrome');
+      if (copyLinkEl) copyLinkEl.textContent = t('iab.copyLink');
+      if (dismissEl) dismissEl.setAttribute('aria-label', t('iab.dismissAria'));
+    });
 
     // Event listener สำหรับปุ่มปิดแบนเนอร์
     const dismissBtn = document.getElementById('iabDismissBtn');
     if (dismissBtn) {
       dismissBtn.addEventListener('click', () => {
+        unsubIab();
         document.body.classList.remove('has-iab-banner');
         banner.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
         banner.style.opacity = '0';

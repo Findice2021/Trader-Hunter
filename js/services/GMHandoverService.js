@@ -1,3 +1,5 @@
+import { GAME_CONFIG } from '../config/gameConfig.js';
+
 /**
  * GMHandoverService - Manages GM role transfer operations and player data backup/restoration.
  * 
@@ -42,5 +44,45 @@ export class GMHandoverService {
       nextIndex++;
     }
     return `Player_${nextIndex}`;
+  }
+
+  /**
+   * Demotes a GM member back to player within a mutable roomData object (used inside RTDB transactions).
+   * Restores backupPlayerProfile if available or assigns next available Player_N name and initial cash.
+   * @param {Object} currentData Mutable room snapshot object
+   * @param {string} gmUid UID of the GM to demote
+   * @returns {boolean} True if demotion was applied
+   */
+  static demoteGmInRoomData(currentData, gmUid) {
+    const gmData = currentData?.members?.[gmUid];
+    if (!gmData) return false;
+
+    const backup = gmData.backupPlayerProfile;
+    if (backup) {
+      gmData.role = 'player';
+      gmData.displayName = backup.displayName || 'Player';
+      gmData.portfolio = backup.portfolio
+        ? JSON.parse(JSON.stringify(backup.portfolio))
+        : { cash: GAME_CONFIG.INITIAL_CASH };
+      gmData.backupPlayerProfile = null;
+    } else {
+      const otherMembers = Object.fromEntries(
+        Object.entries(currentData.members).filter(([uid]) => uid !== gmUid)
+      );
+      gmData.role = 'player';
+      gmData.displayName = GMHandoverService.getNextAvailablePlayerName(otherMembers);
+      gmData.portfolio = { cash: GAME_CONFIG.INITIAL_CASH };
+      gmData.backupPlayerProfile = null;
+    }
+
+    if (currentData.savedMembers && gmData.sessionToken && currentData.savedMembers[gmData.sessionToken]) {
+      const sTok = gmData.sessionToken;
+      currentData.savedMembers[sTok].role = 'player';
+      currentData.savedMembers[sTok].displayName = gmData.displayName;
+      currentData.savedMembers[sTok].portfolio = gmData.portfolio;
+      currentData.savedMembers[sTok].backupPlayerProfile = null;
+    }
+
+    return true;
   }
 }

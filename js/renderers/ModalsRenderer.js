@@ -1,6 +1,7 @@
 import { ToastNotificationService } from '../services/ToastNotificationService.js';
 import { AlertModalService } from '../services/AlertModalService.js';
 import { GovernanceModalsRenderer } from './GovernanceModalsRenderer.js';
+import { t } from '../services/I18nService.js';
 
 /**
  * ModalsRenderer - Facade renderer responsible for coordinating modals, dialogs,
@@ -137,7 +138,7 @@ export class ModalsRenderer {
     return AlertModalService.showSuccessAlert(title, text);
   }
 
-  showConfirmAlert(title, text, confirmText = 'Confirm', cancelText = 'Cancel') {
+  showConfirmAlert(title, text, confirmText = t('common.confirm'), cancelText = t('common.cancel')) {
     return AlertModalService.showConfirmAlert(title, text, confirmText, cancelText);
   }
 
@@ -161,7 +162,7 @@ export class ModalsRenderer {
     const modal = this.invalidRoomModal;
     const okBtn = this.invalidRoomOkBtn;
     if (!modal || !okBtn) {
-      this.showErrorAlert("Invalid Room Code", `Room code "${code}" was not found in the system. Please check your room code or contact system administrator.`);
+      this.showErrorAlert(t('lobby.invalidRoomTitle'), t('lobby.invalidRoomFallback', { code }));
       return Promise.resolve();
     }
 
@@ -188,12 +189,12 @@ export class ModalsRenderer {
     const resetBtn = document.getElementById('roomFullResetBtn');
 
     if (!modal) {
-      alert(customMessage || "Room Full\nThis game room has reached its maximum player limit (8 players max).");
+      alert(customMessage || `${t('lobby.roomFullTitle')}\n${t('lobby.roomFullDefault')}`);
       return Promise.resolve('close');
     }
 
     const sub = modal.querySelector('.apple-modal-subtitle');
-    const defaultText = "ห้องเกมนี้มีจำนวนผู้เล่นครบตามจำนวนสูงสุดแล้ว (จำกัดสูงสุด 8 คน) คุณสามารถรีเซ็ตห้องเพื่อล้างเซสชันเก่าได้";
+    const defaultText = t('lobby.roomFullDefault');
     if (sub) {
       sub.textContent = customMessage || defaultText;
     }
@@ -255,9 +256,9 @@ export class ModalsRenderer {
 
   // --- Player Name Modal ---
   showPlayerNameModal({ 
-    title = "ตั้งชื่อผู้เล่นของคุณ", 
-    subtitle = "โปรดระบุชื่อที่ต้องการใช้แสดงในห้องเกม (1 - 20 ตัวอักษร)", 
-    confirmText = "เข้าสู่เกม", 
+    title = t('modal.playerNameTitle'), 
+    subtitle = t('modal.playerNameSubtitle'), 
+    confirmText = t('modal.playerNameSubmit'), 
     initialValue = "",
     allowClose = true 
   } = {}) {

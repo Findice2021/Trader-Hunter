@@ -14,6 +14,7 @@ export class SoundService {
     };
 
     this.audioPool = {};
+    this._poolInitialized = false;
     this.audioBuffers = {};
     this.bufferLoadingPromises = {};
     this.audioCtx = null;
@@ -22,28 +23,30 @@ export class SoundService {
     this._unlocking = false;
     this._listenersBound = false;
 
-    // Pre-create a pool of 3 Audio instances per sound for overlapping / fallback
-    if (typeof Audio !== 'undefined') {
-      for (const key in this.soundPaths) {
-        this.audioPool[key] = {
-          instances: [],
-          currentIndex: 0
-        };
-        for (let i = 0; i < 3; i++) {
-          const audio = new Audio(this.soundPaths[key]);
-          audio.preload = 'auto';
-          audio.playsInline = true;
-          if (typeof audio.setAttribute === 'function') {
-            audio.setAttribute('playsinline', '');
-          }
-          this.audioPool[key].instances.push(audio);
-        }
-      }
-    }
-
     // Bind valid transient user activation events (touchend/pointerup/click/keydown — NOT touchstart)
     this._unlockHandler = this._unlockAudio.bind(this);
     this._bindUnlockListeners();
+  }
+
+  _ensureAudioPool() {
+    if (this._poolInitialized || typeof Audio === 'undefined') return;
+    this._poolInitialized = true;
+
+    for (const key in this.soundPaths) {
+      this.audioPool[key] = {
+        instances: [],
+        currentIndex: 0
+      };
+      for (let i = 0; i < 3; i++) {
+        const audio = new Audio(this.soundPaths[key]);
+        audio.preload = 'none';
+        audio.playsInline = true;
+        if (typeof audio.setAttribute === 'function') {
+          audio.setAttribute('playsinline', '');
+        }
+        this.audioPool[key].instances.push(audio);
+      }
+    }
   }
 
   _bindUnlockListeners() {
@@ -71,6 +74,14 @@ export class SoundService {
     if (!AudioContextClass) return null;
     try {
       this.audioCtx = new AudioContextClass();
+      if (typeof this.audioCtx.addEventListener === 'function') {
+        this.audioCtx.addEventListener('statechange', () => {
+          if (this.audioCtx && (this.audioCtx.state === 'interrupted' || this.audioCtx.state === 'suspended')) {
+            this.unlocked = false;
+            this._bindUnlockListeners();
+          }
+        });
+      }
     } catch (e) {
       this.audioCtx = null;
     }
@@ -121,7 +132,7 @@ export class SoundService {
 
       if (ctx) {
         try {
-          if (ctx.state === 'suspended') {
+          if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
             await ctx.resume();
           }
           // Play a silent 1-sample buffer to fully unlock iOS WebKit audio hardware
@@ -133,13 +144,17 @@ export class SoundService {
           webAudioUnlocked = ctx.state === 'running';
           if (webAudioUnlocked) {
             this._preloadAllBuffers();
+            this.unlocked = true;
+            this._removeUnlockListeners();
+            return;
           }
         } catch (e) {
           webAudioUnlocked = false;
         }
       }
 
-      // Also silently unlock fallback HTML5 Audio elements for browsers without Web Audio
+      // Silently unlock fallback HTML5 Audio elements only when Web Audio is unavailable or locked
+      this._ensureAudioPool();
       let htmlAudioUnlocked = false;
       const keys = Object.keys(this.audioPool);
       for (const key of keys) {
@@ -172,6 +187,7 @@ export class SoundService {
   }
 
   _playWithPool(key) {
+    this._ensureAudioPool();
     const poolItem = this.audioPool[key];
     if (!poolItem || !poolItem.instances.length) return;
 
@@ -206,7 +222,7 @@ export class SoundService {
 
     const ctx = this._getAudioContext();
     if (ctx) {
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
         ctx.resume().catch(() => {});
       }
 

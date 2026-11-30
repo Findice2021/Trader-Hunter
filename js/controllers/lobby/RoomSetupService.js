@@ -6,6 +6,7 @@
 import { withTimeout } from '../../utils/asyncUtils.js';
 import { NETWORK_TIMEOUTS } from '../../config/apiConfig.js';
 import { GAME_CONFIG } from '../../config/gameConfig.js';
+import { t } from '../../services/I18nService.js';
 
 export class RoomSetupService {
   constructor(state, renderer, firebaseService, sessionLockService = null, playerSessionService = null) {
@@ -41,16 +42,21 @@ export class RoomSetupService {
     const gameSetting = await this.withTimeout(
       this.firebaseService.getGameSetting(),
       NETWORK_TIMEOUTS.FIRESTORE_MS,
-      "หมดเวลาการเชื่อมต่อกับข้อมูลการตั้งค่าเกม (getGameSetting Timeout)"
+      t('alert.gameSettingTimeout')
     );
     this.state.setMasterStocks(gameSetting.stocks);
 
-    const now = Date.now();
+    const now = typeof this.firebaseService?.getServerNow === 'function'
+      ? this.firebaseService.getServerNow()
+      : Date.now();
     let finalRole = role;
     let finalDisplayName = displayName;
 
     // 2. Atomically register role in Firebase
     if (!roomExists) {
+      // Trigger stale-room garbage collection on room creation rather than every player boot
+      this.firebaseService.garbageCollectExpiredRooms?.().catch(e => console.warn(e));
+
       // Build initial board configuration from master steps
       const initialBoardStocks = gameSetting.stocks.map(s => {
         const startValue = s.steps[s.startStep - 1];
@@ -152,8 +158,12 @@ export class RoomSetupService {
           ip: clientIp
         }, clientIp);
 
+        if (txnRes && txnRes.failureReason === 'ROOM_FULL') {
+          return { roomFull: true, maxPlayers };
+        }
+
         if (!txnRes || (txnRes.result && !txnRes.result.committed)) {
-          await this.renderer.showErrorAlert("เข้าห้องไม่สำเร็จ", "ไม่สามารถเข้าร่วมห้องได้ในขณะนี้ โปรดลองใหม่อีกครั้ง");
+          await this.renderer.showErrorAlert(t('alert.joinFailedTitle'), t('alert.joinFailedMsg'));
           return null;
         }
 

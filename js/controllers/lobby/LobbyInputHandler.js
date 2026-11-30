@@ -3,6 +3,8 @@
  * mobile keyboard viewport handling, and shake animations for the Lobby screen.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../../services/I18nService.js';
+
 export class LobbyInputHandler {
   constructor(renderer, playerSessionService = null) {
     this.renderer = renderer;
@@ -16,21 +18,40 @@ export class LobbyInputHandler {
     const input = this.renderer.roomCodeInput;
     if (!input) return;
 
-    // 1. Sanitize input to uppercase alphanumeric
-    input.addEventListener('input', (e) => {
-      const start = e.target.selectionStart;
-      const end = e.target.selectionEnd;
-      const originalVal = e.target.value;
+    // 1. Sanitize input to uppercase alphanumeric (skipping mid-composition on Android IME)
+    let isComposing = false;
+    const sanitizeRoomCodeInput = (target) => {
+      if (!target) return;
+      const start = target.selectionStart;
+      const end = target.selectionEnd;
+      const originalVal = target.value;
       const cleanedVal = originalVal.toUpperCase().replace(/[^A-Z0-9]/g, '');
       if (originalVal !== cleanedVal) {
-        e.target.value = cleanedVal;
-        if (start !== null && end !== null) {
+        target.value = cleanedVal;
+        if (start !== null && end !== null && typeof target.setSelectionRange === 'function') {
           const diff = originalVal.length - cleanedVal.length;
           const newPos = Math.max(0, start - diff);
-          e.target.setSelectionRange(newPos, newPos);
+          target.setSelectionRange(newPos, newPos);
         }
       }
-      this.updateRoomCodeSlots(e.target.value);
+      this.updateRoomCodeSlots(target.value);
+    };
+
+    input.addEventListener('compositionstart', () => {
+      isComposing = true;
+    });
+
+    input.addEventListener('compositionend', (e) => {
+      isComposing = false;
+      sanitizeRoomCodeInput(e.target);
+    });
+
+    input.addEventListener('input', (e) => {
+      if (e.isComposing || isComposing) {
+        this.updateRoomCodeSlots(e.target.value);
+        return;
+      }
+      sanitizeRoomCodeInput(e.target);
     });
 
     // 2. Focus events & styling
@@ -120,7 +141,7 @@ export class LobbyInputHandler {
     if (!lastCode) return null;
 
     if (typeof onStatus === 'function') {
-      onStatus('กำลังดึงรหัสห้องเดิม...');
+      onStatus(t('loading.prefillRoom'));
     }
 
     // Show animated Checking... indicator while retrieving and setting up old room code

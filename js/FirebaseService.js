@@ -45,6 +45,7 @@ export class FirebaseService {
     this.auth = getAuth(this.app);
     this.firestore = getFirestore(this.app);
     this.realtimeDb = getDatabase(this.app);
+    this.roomRepo.initServerTimeSync();
 
     // If already signed in, reuse current user
     if (this.auth.currentUser) {
@@ -104,6 +105,8 @@ export class FirebaseService {
   async setStocksBoard(roomCode, stocks, isReset = false) { await this.boardRepo.setStocksBoard(roomCode, stocks, isReset); }
 
   // --- Room Domain Delegations (RoomRepository) ---
+  getServerNow() { return this.roomRepo ? this.roomRepo.getServerNow() : Date.now(); }
+  isServerTimeSynced() { return this.roomRepo ? this.roomRepo.isServerTimeSynced() : false; }
   ensureConnection() { this.roomRepo.ensureConnection(); }
   getRoomRef(roomCode) { return this.roomRepo.getRoomRef(roomCode); }
   async getRoomStateSnapshot(roomCode) { return await this.roomRepo.getRoomStateSnapshot(roomCode); }
@@ -116,6 +119,7 @@ export class FirebaseService {
   async restoreRoomMembersSnapshot(roomCode, snapshotMembers) { await this.roomRepo.restoreRoomMembersSnapshot(roomCode, snapshotMembers); }
   async setMemberOnlineStatus(roomCode, userId, isOnline) { await this.roomRepo.setMemberOnlineStatus(roomCode, userId, isOnline); }
   configureDisconnectCleanup(roomCode, userId, isGM = false) { this.roomRepo.configureDisconnectCleanup(roomCode, userId, isGM); }
+  cancelDisconnectCleanup(roomCode = null, userId = null) { this.roomRepo.cancelDisconnectCleanup(roomCode, userId); }
   async saveMemberSnapshot(roomCode, sessionToken, data) { await this.sessionRegistryRepo.saveMemberSnapshot(roomCode, sessionToken, data); }
   async getMemberSnapshot(roomCode, sessionToken) { return await this.sessionRegistryRepo.getMemberSnapshot(roomCode, sessionToken); }
   async deleteRoomData(roomCode) { await this.roomMaintenanceRepo.deleteRoomData(roomCode); }
@@ -143,6 +147,7 @@ export class FirebaseService {
 
   // --- Governance Domain Delegations (GovernanceRepository) ---
   async triggerGMTransfer(roomCode) { await this.governanceRepo.triggerGMTransfer(roomCode); }
+  async clearGMTransferRequest(roomCode) { await this.governanceRepo.clearGMTransferRequest(roomCode); }
   async claimGMRoleWithTransaction(roomCode, userId, userName) { return await this.governanceRepo.claimGMRoleWithTransaction(roomCode, userId, userName); }
   async transferGMRoleDirectly(roomCode, currentGmUid, targetPlayerUid) { return await this.governanceRepo.transferGMRoleDirectly(roomCode, currentGmUid, targetPlayerUid); }
   async forceClaimGMRole(roomCode, claimingUid, claimingPlayerName) { return await this.governanceRepo.forceClaimGMRole(roomCode, claimingUid, claimingPlayerName); }

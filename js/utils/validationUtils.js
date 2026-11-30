@@ -1,6 +1,7 @@
 /**
  * validationUtils.js - Shared validation helpers for player inputs.
  */
+import { t } from '../services/I18nService.js';
 
 /**
  * Validates a player's display name for length, reserved GM names, and room uniqueness.
@@ -11,17 +12,17 @@
 export function validatePlayerName(rawName, existingNames = new Set()) {
   const name = String(rawName || '').trim();
   if (!name) {
-    return { valid: false, name, error: "กรุณากรอกชื่อผู้เล่น" };
+    return { valid: false, name, error: t('validation.nameRequired') };
   }
   if (name.length < 1 || name.length > 20) {
-    return { valid: false, name, error: "ความยาวชื่อต้องอยู่ระหว่าง 1 - 20 ตัวอักษร" };
+    return { valid: false, name, error: t('validation.nameLength') };
   }
   const upper = name.toUpperCase();
   if (upper === 'GM' || upper === 'GAME MASTER' || upper === 'GAME_MASTER') {
-    return { valid: false, name, error: "สงวนสิทธิ์ห้ามใช้ชื่อ GM หรือ Game Master" };
+    return { valid: false, name, error: t('validation.nameReserved') };
   }
   if (existingNames && existingNames.has(name)) {
-    return { valid: false, name, error: `ชื่อ "${name}" มีผู้เล่นอื่นในห้องใช้อยู่แล้ว โปรดตั้งชื่ออื่น` };
+    return { valid: false, name, error: t('validation.nameDuplicate', { name }) };
   }
   return { valid: true, name, error: null };
 }

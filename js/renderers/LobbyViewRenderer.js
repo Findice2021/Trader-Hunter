@@ -1,3 +1,5 @@
+import { t } from '../services/I18nService.js';
+
 /**
  * LobbyViewRenderer - Manages Lobby vs Dashboard screen switching,
  * checking spinner indicator, PIN code slot reset, and shake error animation.
@@ -120,7 +122,7 @@ export class LobbyViewRenderer {
       if (form) form.classList.remove('is-checking');
       if (indicator) {
         const textSpan = indicator.querySelector('.checking-text');
-        if (textSpan) textSpan.textContent = "CHECKING";
+        if (textSpan) textSpan.textContent = t('lobby.checking');
         indicator.style.setProperty('display', 'none', 'important');
       }
       if (btn) {
@@ -153,17 +155,17 @@ export class LobbyViewRenderer {
     }
 
     const codeBox = document.querySelector('.lobby-code-box');
-    if (codeBox) {
+    if (codeBox && typeof codeBox.animate === 'function') {
       const currentY = getComputedStyle(codeBox).getPropertyValue('--lobby-code-box-y').trim() || '-150px';
       codeBox.animate([
-        { left: '0px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' },
-        { left: '-35px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 35px #ef4444)' },
-        { left: '35px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 40px #f87171)' },
-        { left: '-25px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 30px #ef4444)' },
-        { left: '25px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 25px #f87171)' },
-        { left: '-12px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 20px #ef4444)' },
-        { left: '12px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 0 15px #ef4444)' },
-        { left: '0px', transform: `translateY(${currentY})`, filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' }
+        { transform: `translate3d(0px, ${currentY}, 0)`, filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' },
+        { transform: `translate3d(-35px, ${currentY}, 0)`, filter: 'drop-shadow(0 0 35px #ef4444)' },
+        { transform: `translate3d(35px, ${currentY}, 0)`, filter: 'drop-shadow(0 0 40px #f87171)' },
+        { transform: `translate3d(-25px, ${currentY}, 0)`, filter: 'drop-shadow(0 0 30px #ef4444)' },
+        { transform: `translate3d(25px, ${currentY}, 0)`, filter: 'drop-shadow(0 0 25px #f87171)' },
+        { transform: `translate3d(-12px, ${currentY}, 0)`, filter: 'drop-shadow(0 0 20px #ef4444)' },
+        { transform: `translate3d(12px, ${currentY}, 0)`, filter: 'drop-shadow(0 0 15px #ef4444)' },
+        { transform: `translate3d(0px, ${currentY}, 0)`, filter: 'drop-shadow(0 6px 16px rgba(0,0,0,0.5))' }
       ], {
         duration: 500,
         easing: 'cubic-bezier(0.36, 0.07, 0.19, 0.97)'

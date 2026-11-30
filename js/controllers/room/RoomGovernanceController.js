@@ -1,6 +1,7 @@
 import { GMHandoverService } from '../../services/GMHandoverService.js';
 import { PlayerKickService } from '../../services/PlayerKickService.js';
 import { validatePlayerName } from '../../utils/validationUtils.js';
+import { t } from '../../services/I18nService.js';
 
 /**
  * RoomGovernanceController - Dedicated controller responsible for room membership lifecycle,
@@ -28,6 +29,26 @@ export class RoomGovernanceController {
   }
 
   /**
+   * Leaves the active room immediately without displaying another confirm prompt.
+   */
+  async executeLeaveRoom() {
+    if (!this.state.roomCode) return;
+
+    const isGM = (this.state.role === 'game_master');
+    const roomCode = this.state.roomCode;
+    const currentUser = this.firebaseService.getCurrentUser();
+    const currentUid = currentUser ? currentUser.uid : null;
+
+    if (this.marketController) {
+      this.marketController.unsubscribeAll();
+    }
+    await this.removeMemberAndTransferIfNeeded(roomCode, currentUid, isGM);
+
+    this.state.reset();
+    this.renderer.showLobby();
+  }
+
+  /**
    * Binds Leave Room button and confirmation dialogue.
    */
   bindLeaveRoomButton() {
@@ -36,25 +57,15 @@ export class RoomGovernanceController {
 
     leaveBtn.addEventListener('click', async () => {
       const isGM = (this.state.role === 'game_master');
-      const title = "Leave Room";
-      const message = isGM 
-        ? "คุณแน่ใจหรือไม่ว่าต้องการออกจากห้อง? ในฐานะ GM การออกจากห้องอาจส่งมอบสิทธิ์ให้ผู้เล่นคนอื่น หรือปิดเซสชันห้องเกมสำหรับทุกคน"
-        : "คุณแน่ใจหรือไม่ว่าต้องการออกจากห้อง? คุณจะออกจากห้องนี้ และสามารถเลือกบทบาทใหม่ได้เมื่อเข้าห้องอีกครั้ง";
+      const title = t('alert.leaveRoomTitle');
+      const message = isGM
+        ? t('alert.leaveRoomGmMsg')
+        : t('alert.leaveRoomPlayerMsg');
 
-      const result = await this.renderer.showConfirmAlert(title, message, "YES", "NO");
+      const result = await this.renderer.showConfirmAlert(title, message, t('common.yes'), t('common.no'));
       if (!result || !result.isConfirmed) return;
 
-      const roomCode = this.state.roomCode;
-      const currentUser = this.firebaseService.getCurrentUser();
-      const currentUid = currentUser ? currentUser.uid : null;
-
-      if (this.marketController) {
-        this.marketController.unsubscribeAll();
-      }
-      await this.removeMemberAndTransferIfNeeded(roomCode, currentUid, isGM);
-
-      this.state.reset();
-      this.renderer.showLobby();
+      await this.executeLeaveRoom();
     });
   }
 
@@ -80,10 +91,12 @@ export class RoomGovernanceController {
       this.renderer.showDirectTransferModal(eligiblePlayers, async (targetUid, targetPlayer) => {
         const hasBackup = Boolean(members[currentUid]?.backupPlayerProfile);
         const confirmResult = await this.renderer.showConfirmAlert(
-          "ยืนยันการส่งมอบตำแหน่ง GM",
-          `คุณต้องการส่งมอบสิทธิ์ GM ให้กับ "${targetPlayer.displayName}" หรือไม่? ${hasBackup ? '(ข้อมูลพอร์ตเดิมของคุณจะถูกโหลดกลับมา)' : ''}`,
-          "ยืนยัน",
-          "ยกเลิก"
+          t('alert.directTransferTitle'),
+          hasBackup
+            ? t('alert.directTransferMsgWithBackup', { name: targetPlayer.displayName })
+            : t('alert.directTransferMsg', { name: targetPlayer.displayName }),
+          t('common.confirm'),
+          t('common.cancel')
         );
 
         if (!confirmResult || !confirmResult.isConfirmed) return;
@@ -113,14 +126,14 @@ export class RoomGovernanceController {
             this.renderer.updateControlsVisibility('player', restoredName, this.state.gameMode);
 
             this.renderer.showTopToast(
-              "GM HANDOVER SUCCESS",
-              `ส่งมอบตำแหน่ง GM ให้กับ "${targetPlayer.displayName}" สำเร็จแล้ว!`,
+              t('toast.gmHandoverTitle'),
+              t('toast.gmHandoverMsg', { name: targetPlayer.displayName }),
               "success"
             );
             if (res.formerGmRestoredProfile) {
               this.renderer.showTopToast(
-                "DATA RESTORED",
-                `โหลดข้อมูลเดิมของ ${restoredName} เรียบร้อยแล้ว`,
+                t('toast.dataRestoredTitle'),
+                t('toast.dataRestoredMsg', { name: restoredName }),
                 "approved"
               );
             }
@@ -128,19 +141,19 @@ export class RoomGovernanceController {
             // Automatically prompt the former GM to set their player name (forced: no close button)
             setTimeout(() => {
               this.openPlayerNameModal({
-                title: "แก้ไขชื่อผู้เล่น",
-                subtitle: "คุณได้เปลี่ยนบทบาทเป็นผู้เล่นแล้ว โปรดระบุชื่อที่ต้องการใช้แสดงในห้องเกม (1 - 20 ตัวอักษร)",
-                confirmText: "บันทึกชื่อ",
+                title: t('modal.editPlayerNameTitle'),
+                subtitle: t('modal.editPlayerNameDemotedSubtitle'),
+                confirmText: t('modal.saveNameBtn'),
                 initialValue: restoredName,
                 allowClose: false
               });
             }, 300);
           } else {
-            this.renderer.showErrorAlert("Transfer Failed", "ไม่สามารถส่งมอบตำแหน่งได้ กรุณาลองใหม่อีกครั้ง");
+            this.renderer.showErrorAlert(t('alert.transferFailedTitle'), t('alert.transferFailedMsg'));
           }
         } catch (err) {
           console.error("[RoomGovernanceController] Error transferring GM role:", err);
-          this.renderer.showErrorAlert("Error", "เกิดข้อผิดพลาดในการส่งมอบตำแหน่ง GM");
+          this.renderer.showErrorAlert(t('common.error'), t('alert.transferErrorMsg'));
         }
       });
     });
@@ -165,10 +178,10 @@ export class RoomGovernanceController {
       this.renderer.showKickPlayerModal(eligiblePlayers, async (targetUid, targetPlayer) => {
         if (!targetPlayer) return;
         const confirmResult = await this.renderer.showConfirmAlert(
-          "ยืนยันการบังคับออกจากห้อง",
-          `คุณแน่ใจหรือไม่ว่าต้องการเตะ "${targetPlayer.displayName}" ออกจากห้องเกม? ข้อมูลพอร์ตและคำสั่งซื้อขายทั้งหมดจะถูกล้างถาวร`,
-          "ยืนยัน",
-          "ยกเลิก"
+          t('alert.kickConfirmTitle'),
+          t('alert.kickConfirmMsg', { name: targetPlayer.displayName }),
+          t('common.confirm'),
+          t('common.cancel')
         );
 
         if (!confirmResult || !confirmResult.isConfirmed) return;
@@ -177,16 +190,16 @@ export class RoomGovernanceController {
           const res = await this.firebaseService.kickPlayerAndPurgeData(code, targetUid);
           if (res && res.success) {
             this.renderer.showTopToast(
-              "PLAYER KICKED",
-              `นำ "${targetPlayer.displayName}" ออกจากห้องและล้างข้อมูลเรียบร้อยแล้ว`,
+              t('toast.playerKickedTitle'),
+              t('toast.playerKickedMsg', { name: targetPlayer.displayName }),
               "approved"
             );
           } else {
-            this.renderer.showErrorAlert("Kick Failed", "ไม่สามารถเตะผู้เล่นได้ กรุณาลองใหม่อีกครั้ง");
+            this.renderer.showErrorAlert(t('alert.kickFailedTitle'), t('alert.kickFailedMsg'));
           }
         } catch (err) {
           console.error("[RoomGovernanceController] Error kicking player:", err);
-          this.renderer.showErrorAlert("Error", "เกิดข้อผิดพลาดในการเตะผู้เล่นออกจากห้อง");
+          this.renderer.showErrorAlert(t('common.error'), t('alert.kickErrorMsg'));
         }
       });
     });
@@ -196,9 +209,9 @@ export class RoomGovernanceController {
    * Opens player display name modal and saves updates to Firebase and State.
    */
   openPlayerNameModal({
-    title = "แก้ไขชื่อผู้เล่น",
-    subtitle = "โปรดระบุชื่อใหม่ที่ต้องการใช้แสดงในห้องเกม (1 - 20 ตัวอักษร)",
-    confirmText = "บันทึกชื่อ",
+    title = t('modal.editPlayerNameTitle'),
+    subtitle = t('modal.editPlayerNameSubtitle'),
+    confirmText = t('modal.saveNameBtn'),
     initialValue = null,
     allowClose = true
   } = {}) {
@@ -289,7 +302,7 @@ export class RoomGovernanceController {
           if (existingNames.has(raw)) {
             btnConfirm.disabled = false;
             btnConfirm.style.opacity = '1';
-            this.renderer.showPlayerNameError(`ชื่อ "${raw}" มีผู้เล่นอื่นในห้องใช้อยู่แล้ว โปรดตั้งชื่ออื่น`);
+            this.renderer.showPlayerNameError(t('validation.nameDuplicate', { name: raw }));
             return;
           }
         }
@@ -327,12 +340,12 @@ export class RoomGovernanceController {
 
         this.renderer.updateControlsVisibility(this.state.role, raw, this.state.gameMode);
         handleClose();
-        this.renderer.showTopToast("NAME UPDATED", `เปลี่ยนชื่อผู้เล่นเป็น "${raw}" เรียบร้อยแล้ว`, "success");
+        this.renderer.showTopToast(t('toast.nameUpdatedTitle'), t('toast.nameUpdatedMsg', { name: raw }), "success");
       } catch (err) {
         console.error("Failed to update player name:", err);
         btnConfirm.disabled = false;
         btnConfirm.style.opacity = '1';
-        this.renderer.showErrorAlert("Error", "ไม่สามารถอัปเดตชื่อผู้เล่นได้ โปรดลองใหม่อีกครั้ง");
+        this.renderer.showErrorAlert(t('common.error'), t('alert.updateNameErrorMsg'));
       }
     };
 

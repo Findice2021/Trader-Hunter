@@ -5,6 +5,8 @@
  * where the GM is stuck or offline.
  * Adheres to Single Responsibility Principle (SRP).
  */
+import { t } from '../../services/I18nService.js';
+
 export class DangerZoneHandler {
   constructor({ state, renderer, firebaseService, marketController = null, playerSessionService = null, onPriceReset = null, onBecomeGM = null }) {
     this.state = state;
@@ -46,9 +48,9 @@ export class DangerZoneHandler {
             this.renderer.showTransferProfileModal(offlinePlayers, onlinePlayers, async (oldUid, newUid) => {
                 const res = await this.firebaseService.transferPlayerProfile(this.state.roomCode, oldUid, newUid);
                 if (res && res.success) {
-                  this.renderer.showTopToast("SUCCESS", "โอนสิทธิ์ตัวละครสำเร็จ", "success");
+                  this.renderer.showTopToast(t('toast.successTitle'), t('toast.profileTransferSuccess'), "success");
                 } else {
-                  this.renderer.showTopToast("ERROR", "โอนสิทธิ์ตัวละครไม่สำเร็จ: " + (res?.reason || "Unknown error"), "error");
+                  this.renderer.showTopToast(t('toast.errorTitle'), t('toast.profileTransferFailed', { reason: res?.reason || "Unknown error" }), "error");
                 }
               });
           }
@@ -98,6 +100,7 @@ export class DangerZoneHandler {
           const resetMembers = {};
           if (roomData && roomData.members) {
             Object.entries(roomData.members).forEach(([uid, member]) => {
+              if (member && member.role === 'game_master') { resetMembers[uid] = { ...member }; return; }
               resetMembers[uid] = {
                 ...member,
                 portfolio: {
@@ -116,7 +119,8 @@ export class DangerZoneHandler {
             lastProcessedOrder: null,
             lastSalaryReceived: null,
             lastDividendReceived: null,
-            lastDebtInterestReceived: null
+            lastDebtInterestReceived: null,
+            lastExpenseDeducted: null
           });
           await this.firebaseService.setStocksBoard(this.state.roomCode, resetStocks, true);
 
@@ -134,7 +138,7 @@ export class DangerZoneHandler {
             this.onPriceReset();
           }
           closeConfirm();
-          this.renderer.showTopToast("PRICE RESET", "รีเซ็ตราคาหุ้นกลับสู่ค่าเริ่มต้นเรียบร้อยแล้ว", "warning");
+          this.renderer.showTopToast(t('toast.priceResetTitle'), t('toast.priceResetSuccess'), "warning");
         } catch (error) {
           console.error("Failed to reset price in database:", error);
         }
@@ -200,10 +204,10 @@ export class DangerZoneHandler {
           this.renderer.hideGMTransferModal();
           this.renderer.hidePlayerNameModal();
           this.renderer.showLobby();
-          this.renderer.showErrorAlert("รีเซ็ตเกมสำเร็จ", "ทำการรีเซ็ตข้อมูลเกมและนำผู้เล่นทุกคนรวมทั้ง GM กลับสู่ล็อบบี้เรียบร้อยแล้ว");
+          this.renderer.showErrorAlert(t('alert.resetGameSuccessTitle'), t('alert.resetGameSuccessMsg'));
         } catch (error) {
           console.error("Failed to reset game in database:", error);
-          this.renderer.showErrorAlert("เกิดข้อผิดพลาด", "ไม่สามารถรีเซ็ตเกมได้ โปรดลองอีกครั้ง");
+          this.renderer.showErrorAlert(t('common.error'), t('alert.resetGameFailedMsg'));
         }
       });
     }
@@ -221,10 +225,10 @@ export class DangerZoneHandler {
         if (this.state.role !== 'player') return;
 
         const confirmResult = await this.renderer.showConfirmAlert(
-          "รับตำแหน่ง Game Master?",
-          "คุณต้องการเป็น Game Master หรือไม่? หากมี GM อยู่แล้ว จะถูก demote กลับเป็นผู้เล่นอัตโนมัติ ข้อมูลพอร์ตเดิมของคุณจะถูกบันทึกไว้",
-          "ยืนยัน",
-          "ยกเลิก"
+          t('alert.becomeGmTitle'),
+          t('alert.becomeGmMsg'),
+          t('common.confirm'),
+          t('common.cancel')
         );
         if (!confirmResult || !confirmResult.isConfirmed) return;
 
@@ -244,19 +248,19 @@ export class DangerZoneHandler {
               this.onBecomeGM();
             }
             this.renderer.showTopToast(
-              "BECOME GM SUCCESS",
-              "คุณได้รับตำแหน่ง Game Master เรียบร้อยแล้ว!",
+              t('toast.becomeGmTitle'),
+              t('toast.becomeGmSuccess'),
               "success"
             );
           } else {
             this.renderer.showErrorAlert(
-              "อ้างสิทธิ์ไม่สำเร็จ",
-              "ผู้เล่นคนอื่นอาจอ้างสิทธิ์ GM ไปก่อนแล้ว กรุณาลองใหม่อีกครั้ง"
+              t('alert.claimFailedTitle'),
+              t('alert.claimFailedMsg')
             );
           }
         } catch (error) {
           console.error("[DangerZoneHandler] Failed to force-claim GM role:", error);
-          this.renderer.showErrorAlert("เกิดข้อผิดพลาด", "ไม่สามารถอ้างสิทธิ์ GM ได้ โปรดลองอีกครั้ง");
+          this.renderer.showErrorAlert(t('common.error'), t('alert.becomeGmErrorMsg'));
         }
       });
     }

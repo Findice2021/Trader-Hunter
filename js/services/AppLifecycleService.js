@@ -1,10 +1,12 @@
+import { t } from './I18nService.js';
+
 /**
  * AppLifecycleService - Handles window security, accidental reload/exit protection,
  * and page lifecycle re-verification (visibilitychange, focus, pageshow / BFCache).
  * Adheres to Single Responsibility Principle (SRP).
  */
 export class AppLifecycleService {
-  constructor({ state, renderer, firebaseService, playerSessionService, onEvicted, onRoomExpired, onResync = null }) {
+  constructor({ state, renderer, firebaseService, playerSessionService, onEvicted, onRoomExpired, onResync = null, onLeaveRoom = null }) {
     this.state = state;
     this.renderer = renderer;
     this.firebaseService = firebaseService;
@@ -12,6 +14,7 @@ export class AppLifecycleService {
     this.onEvicted = onEvicted;
     this.onRoomExpired = onRoomExpired;
     this.onResync = onResync;
+    this.onLeaveRoom = onLeaveRoom;
     this._isReverifying = false;
   }
 
@@ -27,10 +30,10 @@ export class AppLifecycleService {
         if (this.state.roomCode) {
           e.preventDefault();
           const result = await this.renderer.showConfirmAlert(
-            "รีเฟรชหน้าเว็บ?",
-            "คุณต้องการโหลดหน้านี้ใหม่หรือไม่? ข้อมูลหรือสถานะการเล่นปัจจุบันอาจมีการเปลี่ยนแปลง",
-            "รีเฟรช",
-            "ยกเลิก"
+            t('alert.reloadConfirmTitle'),
+            t('alert.reloadConfirmMsg'),
+            t('alert.reloadConfirmBtn'),
+            t('common.cancel')
           );
           if (result && result.isConfirmed) {
             window.location.reload();
@@ -52,15 +55,19 @@ export class AppLifecycleService {
       if (this.state.roomCode) {
         window.history.pushState({ page: 'in_game' }, '');
         const res = await this.renderer.showConfirmAlert(
-          "ออกจากห้องเกม?",
-          "คุณต้องการออกจากห้องเกมนี้ใช่หรือไม่?",
-          "ออกจากห้อง",
-          "อยู่ในเกมต่อ"
+          t('alert.backLeaveTitle'),
+          t('alert.backLeaveMsg'),
+          t('alert.backLeaveConfirmBtn'),
+          t('alert.backLeaveCancelBtn')
         );
         if (res && res.isConfirmed) {
-          const leaveBtn = document.getElementById('leaveRoomBtn');
-          if (leaveBtn) {
-            leaveBtn.click();
+          if (typeof this.onLeaveRoom === 'function') {
+            await this.onLeaveRoom();
+          } else {
+            const leaveBtn = document.getElementById('leaveRoomBtn');
+            if (leaveBtn) {
+              leaveBtn.click();
+            }
           }
         }
       }
@@ -84,8 +91,6 @@ export class AppLifecycleService {
           this.firebaseService.ensureConnection();
         }
 
-        if (this.state.role !== 'player') return;
-
         let user = this.firebaseService.getCurrentUser();
         if (!user) {
           // Allow brief moment for auth token re-establishment after waking from device sleep
@@ -108,6 +113,32 @@ export class AppLifecycleService {
         const isKicked = Boolean(currentUid && roomData.kickedMembers && roomData.kickedMembers[currentUid]);
         const members = roomData.members || {};
         const isNotInMembers = currentUid ? !members[currentUid] : false;
+
+        if (this.state.role === 'game_master') {
+          if (isReset || isNotInMembers) {
+            if (typeof this.onEvicted === 'function') {
+              this.onEvicted({ isReset, isKicked: false, kickReason: isReset ? 'ROOM_RESET' : null, isNotInMembers, code, currentUid });
+            }
+            return;
+          }
+          if (currentUid && members[currentUid]) {
+            const memberData = members[currentUid];
+            if (memberData.online === false) {
+              await this.firebaseService.setMemberOnlineStatus(code, currentUid, true);
+            }
+            if (
+              memberData.role === 'game_master' &&
+              roomData.gmTransferRequest?.active &&
+              !roomData.gmTransferRequest?.claimedBy &&
+              typeof this.firebaseService.clearGMTransferRequest === 'function'
+            ) {
+              await this.firebaseService.clearGMTransferRequest(code);
+            }
+          }
+          return;
+        }
+
+        if (this.state.role !== 'player') return;
 
         if (isReset || isKicked || isNotInMembers) {
           const kickReason = isKicked ? roomData.kickedMembers[currentUid]?.reason : (isReset ? 'ROOM_RESET' : null);
