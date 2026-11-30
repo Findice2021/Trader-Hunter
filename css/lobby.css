@@ -17,18 +17,18 @@
   /* ⌨️ 3. ปรับขนาดและตำแหน่งของกล่องกรอกรหัสภายในหลอดขาว (Inner Input Controls) */
   --lobby-input-width: 68%;         /* 👈 ความกว้างพื้นที่พิมพ์รหัส */
   --lobby-input-height: 55%;        /* 👈 ความสูงพื้นที่พิมพ์รหัส/คอนเทนเนอร์ช่องสล็อต */
-  --lobby-input-font-size: 1.2rem;  /* 👈 ขนาดฟอนต์ตัวพิมพ์/ข้อความในกล่อง */
+  --lobby-input-font-size: calc(var(--lobby-code-box-size) * 0.052);  /* 👈 ขนาดฟอนต์ตัวพิมพ์/ข้อความในกล่อง */
   --lobby-input-offset-x: 5%;       /* 👈 ขยับตำแหน่งแนวนอนของช่องกรอก (ชิดฝั่งซ้ายของหลอดขาว) */
   --lobby-input-offset-y: 20%;      /* 👈 ขยับตำแหน่งแนวตั้งของช่องกรอก */
   --lobby-slot-height: 50%;         /* 👈 ความสูงของกรอบสล็อตสี่เหลี่ยมแต่ละช่อง */
-  --lobby-slot-max-width: 38px;     /* 👈 ความกว้างสูงสุดของกรอบสล็อตสี่เหลี่ยมแต่ละช่อง */
-  --lobby-slot-gap: 8px;            /* 👈 ระยะห่างระหว่างช่องสล็อตทั้ง 6 ช่อง */
+  --lobby-slot-max-width: calc(var(--lobby-code-box-size) * 0.095);     /* 👈 ความกว้างสูงสุดของกรอบสล็อตสี่เหลี่ยมแต่ละช่อง */
+  --lobby-slot-gap: calc(var(--lobby-code-box-size) * 0.014);            /* 👈 ระยะห่างระหว่างช่องสล็อตทั้ง 6 ช่อง */
   --lobby-placeholder-offset-x: 0px;/* 👈 ขยับตำแหน่งแนวนอนของข้อความใส่รหัส */
   --lobby-placeholder-offset-y: 0px;/* 👈 ขยับตำแหน่งแนวตั้งของข้อความใส่รหัส */
   --lobby-placeholder-font-size: 0.95rem; /* 👈 ขนาดตัวอักษรของข้อความใส่รหัส */
 
   /* 🎮 4. ปรับขนาดและตำแหน่งตัวหนังสือบนปุ่ม JOY (Joy Button Text Controls) */
-  --lobby-joy-text-size: 1.75rem;   /* 👈 ขนาดตัวอักษร JOY บนปุ่มกด */
+  --lobby-joy-text-size: calc(var(--lobby-joy-btn-size) * 0.13);   /* 👈 ขนาดตัวอักษร JOY บนปุ่มกด */
   --lobby-joy-text-offset-x: 62%;   /* 👈 ขยับตำแหน่งแนวนอนของ JOY */
   --lobby-joy-text-offset-y: 48%;   /* 👈 ขยับตำแหน่งแนวตั้งของ JOY */
 }
@@ -262,7 +262,8 @@ html, body {
 /* --------------------------------------------------------------------------
    4. 🔘 Join Game Button (ผูกขนาด ตำแหน่ง และ Z-Index Layer 100%)
    -------------------------------------------------------------------------- */
-.lobby-joy-box {
+.lobby-join-box {
+  position: relative !important;
   width: var(--lobby-joy-btn-size) !important;
   max-width: 100% !important;
   display: flex !important;
@@ -367,13 +368,13 @@ html, body {
     --lobby-input-height: 55%;
     --lobby-input-offset-x: 5%;
     --lobby-input-offset-y: 20%;
-    --lobby-input-font-size: 1.15rem;
+    --lobby-input-font-size: calc(var(--lobby-code-box-size) * 0.052);
     --lobby-slot-height: 50%;
-    --lobby-slot-max-width: 34px;
-    --lobby-slot-gap: 5px;
+    --lobby-slot-max-width: calc(var(--lobby-code-box-size) * 0.095);
+    --lobby-slot-gap: calc(var(--lobby-code-box-size) * 0.014);
     --lobby-placeholder-font-size: 0.98rem;
 
-    --lobby-joy-text-size: clamp(1.3rem, 5.5vw, 1.7rem);
+    --lobby-joy-text-size: calc(var(--lobby-joy-btn-size) * 0.13);
     --lobby-joy-text-offset-x: 62%;
     --lobby-joy-text-offset-y: 48%;
   }
@@ -389,7 +390,7 @@ html, body {
     --lobby-code-box-y: -24px;
     --lobby-joy-btn-y: -36px;
     --lobby-joy-btn-size: 145px;
-    --lobby-joy-text-size: 1.2rem;
+    --lobby-joy-text-size: calc(var(--lobby-joy-btn-size) * 0.13);
   }
 
   .lobby-logo-wrapper {
@@ -471,16 +472,16 @@ html, body {
     --lobby-input-height: 55%;
     --lobby-input-offset-x: 5%;
     --lobby-input-offset-y: 20%;
-    --lobby-input-font-size: clamp(1rem, 1.8vh, 1.25rem);
+    --lobby-input-font-size: calc(var(--lobby-code-box-size) * 0.052);
     --lobby-slot-height: 50%;
-    --lobby-slot-max-width: clamp(28px, 3.6vh, 40px);
-    --lobby-slot-gap: clamp(5px, 0.8vh, 8px);
+    --lobby-slot-max-width: calc(var(--lobby-code-box-size) * 0.095);
+    --lobby-slot-gap: calc(var(--lobby-code-box-size) * 0.014);
     --lobby-placeholder-offset-x: 0px;
     --lobby-placeholder-offset-y: 0px;
     --lobby-placeholder-font-size: clamp(0.85rem, 1.4vh, 1.02rem);
 
     /* 🎮 4. ตัวหนังสือบนปุ่ม JOY */
-    --lobby-joy-text-size: clamp(1.2rem, calc(var(--lobby-joy-btn-size) * 0.16), 1.85rem);
+    --lobby-joy-text-size: calc(var(--lobby-joy-btn-size) * 0.13);
     --lobby-joy-text-offset-x: 62%;
     --lobby-joy-text-offset-y: 48%;
   }

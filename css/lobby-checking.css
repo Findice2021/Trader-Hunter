@@ -20,6 +20,10 @@ form.is-checking .lobby-joy-btn,
   align-items: center !important;
   justify-content: center !important;
   transform: translateY(var(--lobby-joy-btn-y)) !important;
+  width: max-content !important;
+  max-width: 96vw !important;
+  white-space: nowrap !important;
+  -webkit-user-select: none !important;
   user-select: none !important;
   pointer-events: none !important;
 }
@@ -36,7 +40,9 @@ form.is-checking .lobby-checking-indicator,
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  gap: 0.5rem !important;
+  gap: 0.45em !important;
+  white-space: nowrap !important;
+  line-height: 1.25 !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -46,15 +52,16 @@ form.is-checking .lobby-checking-indicator,
   padding: 0 !important;
   color: #ffffff !important;
   font-weight: 900 !important;
-  font-size: clamp(1.25rem, 3.2vw, 1.8rem) !important;
-  letter-spacing: 0.08em !important;
+  font-size: clamp(1.1rem, 4.6vw, 1.6rem) !important;
+  letter-spacing: 0 !important;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 16px rgba(255, 255, 255, 0.45) !important;
 }
 
 /* ไอคอน Spinner หมุนอย่างลื่นไหล 60fps */
 .checking-spinner {
-  width: 1.25em !important;
-  height: 1.25em !important;
+  display: block !important;
+  width: 1.1em !important;
+  height: 1.1em !important;
   flex-shrink: 0 !important;
   animation: checkingSpin 0.75s linear infinite !important;
   will-change: transform;
@@ -69,14 +76,20 @@ form.is-checking .lobby-checking-indicator,
 }
 
 /* ตัวหนังสือคำว่า CHECKING */
+/* letter-spacing = 0 เพื่อไม่ให้สระ/วรรณยุกต์ไทยแยกจากพยัญชนะ */
 .checking-text {
-  font-weight: 900 !important;
-  letter-spacing: 0.08em !important;
+  display: inline-block !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
 }
 
 /* แอนิเมชันจุด 3 จุด (...) เด้งสลับจังหวะ */
 .checking-dots {
   display: inline-flex !important;
+  align-self: center !important;
+  line-height: 1 !important;
+  margin-left: -0.2em !important;
   letter-spacing: 0.04em !important;
 }
 
@@ -116,7 +129,7 @@ form.is-checking .lobby-checking-indicator,
   }
   40% {
     opacity: 1;
-    transform: translateY(-3px);
+    transform: translateY(-0.15em);
   }
 }
 

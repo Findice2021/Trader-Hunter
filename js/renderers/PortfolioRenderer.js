@@ -208,7 +208,7 @@ export class PortfolioRenderer {
       html += `
         <tr class="border-b border-gray-800 hover:bg-gray-850">
           <td class="p-3 text-center align-middle table-col-center"><div class="flex items-center justify-center gap-3 h-full"><button type="button" class="debt-invest-btn" data-key="${item.key}">${escapeHtml(t('portfolio.investBtn'))}</button><button type="button" class="debt-redeem-btn ${canRedeem ? '' : 'opacity-40'}" data-key="${item.key}">${escapeHtml(t('portfolio.redeemBtn'))}</button></div></td>
-          <td class="p-3 font-semibold text-white align-middle text-left table-col-left">${item.name}</td>
+          <td class="p-3 font-semibold text-white align-middle text-center table-col-center">${item.name}</td>
           <td class="p-3 text-gray-300 font-mono align-middle text-center table-col-center">${formattedUnitPrice}</td>
           <td class="p-3 font-bold ${item.volume > 0 ? 'text-indigo-400' : 'text-gray-500'} align-middle text-center table-col-center font-mono">${item.volume}</td>
           <td class="p-3 font-semibold text-white align-middle text-center table-col-center font-mono">${formattedTotalVal}</td>

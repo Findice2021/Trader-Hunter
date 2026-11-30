@@ -54,6 +54,7 @@
 
 /* 16. นำเข้าไฟล์สไตล์ความเข้ากันได้สำหรับ iOS / Safari / WebKit */
 @import 'ios-compat.css';
+@import 'thai-typography.css';
 
 /* --------------------------------------------------------------------------
    🛠️ Tailwind CSS Utilities Reset Base (มินิไฟล์คลาสช่วยเหลือเบื้องต้น)

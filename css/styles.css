@@ -4,7 +4,7 @@
    ========================================================================== */
 
 /* ดึงไฟล์สไตล์หลัก css/main.css (ซึ่งรวมไฟล์ base.css, lobby.css, market.css, portfolio.css, และ modal.css ไว้ทั้งหมด) */
-@import 'main.css?v=20261129_03';
+@import 'main.css?v=20261130_04';
 
 .text-right { text-align: right !important; }
 .align-middle { vertical-align: middle !important; }

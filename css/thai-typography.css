@@ -1,0 +1,125 @@
+/* ==========================================================================
+   THAI TYPOGRAPHY (css/thai-typography.css)
+   ปรับการแสดงผลภาษาไทย เฉพาะเมื่อ <html lang="th"> (I18nService ตั้งค่า lang ให้)
+   ========================================================================== */
+
+/* 1. ฟอนต์: ตัวละตินใช้ฟอนต์เดิม ตัวไทย fallback ไปฟอนต์ไทยของระบบ (ไม่โหลด web font) */
+html:lang(th) body,
+html:lang(th) .apple-modal-card,
+html:lang(th) .iab-guide-banner {
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Sukhumvit Set", Thonburi, "Noto Sans Thai", "Noto Sans Thai UI", "Leelawadee UI", Tahoma, sans-serif !important;
+}
+
+/* 2. letter-spacing ทำให้สระ/วรรณยุกต์ไทยแยกจากพยัญชนะ → ปิดในโหมดไทย
+      ยกเว้นตัวเลข/รหัส/โลโก้ที่ตั้งใจเว้นระยะ */
+html:lang(th) body *:not(.lobby-joy-btn-text, .code-slot, .lobby-code-input, .logo, .room-qr-code-text, #buyingPowerValue, .dropdown-price-badge) {
+  letter-spacing: normal !important;
+}
+
+/* 3. ระยะบรรทัด: ข้อความไทยหลายบรรทัดต้องมีที่ให้สระบน/ล่าง */
+html:lang(th) :is(p, li, label, small, dd, td, .swal2-title, .swal2-html-container) {
+  line-height: 1.6;
+}
+
+html:lang(th) :is(h1, h2, h3, h4) {
+  line-height: 1.4;
+}
+
+/* 4. การตัดบรรทัด: ให้เบราว์เซอร์ตัดคำไทยตามพจนานุกรม (ห้ามใช้ break-all/anywhere) */
+html:lang(th) :is(h1, h2, .swal2-title) {
+  text-wrap: balance;
+}
+
+html:lang(th) :is(p, li, label, .swal2-html-container) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+/* 5. ห้ามตัดบรรทัดกลางคำสำหรับแท็บ ปุ่ม ป้าย และหัว/ช่องตาราง (ตารางมี overflow-x: auto รองรับ) */
+html:lang(th) :is(
+  #mainNavTabs button,
+  #mainNavTabs button span,
+  .filter-title,
+  .sort-toggle-btn,
+  .sort-label,
+  #sizePills span,
+  .section-title,
+  .gm-batch-btn,
+  .view-graph-btn,
+  .danger-btn,
+  .summary-label,
+  .trade-tab-btn,
+  .submit-order-btn,
+  .finance-open-btn,
+  .gm-approve-btn,
+  .gm-reject-btn,
+  .gm-salary-btn,
+  .gm-interest-btn,
+  .gm-debt-interest-btn,
+  .debt-invest-btn,
+  .debt-redeem-btn,
+  .holdings-table th,
+  .holdings-table td:not([colspan]),
+  .gm-pending-orders-table th,
+  .gm-pending-orders-table td:not([colspan]),
+  .player-pending-orders-table th,
+  .player-pending-orders-table td:not([colspan]),
+  .gm-salary-table th,
+  .gm-salary-table td:not([colspan])
+) {
+  white-space: nowrap !important;
+}
+
+html:lang(th) :is(
+  .holdings-table td[colspan],
+  .gm-pending-orders-table td[colspan],
+  .player-pending-orders-table td[colspan],
+  .gm-salary-table td[colspan]
+) {
+  white-space: normal !important;
+}
+
+/* 6. ปรับช่องไฟเฉพาะจอมือถือให้แท็บ การ์ดสรุป ปุ่ม และตารางพอดีบรรทัดเดียว */
+@media (max-width: 640px) {
+  html:lang(th) #mainNavTabs button {
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+    font-size: 0.78rem !important;
+  }
+
+  html:lang(th) .summary-card {
+    padding: 12px 8px !important;
+  }
+
+  html:lang(th) .summary-label {
+    font-size: 11px !important;
+  }
+
+  html:lang(th) .gm-pending-title-wrapper {
+    gap: 8px !important;
+  }
+
+  html:lang(th) .finance-open-btn {
+    flex-shrink: 0 !important;
+  }
+
+  html:lang(th) :is(
+    .holdings-table th,
+    .holdings-table td,
+    .gm-pending-orders-table th,
+    .gm-pending-orders-table td,
+    .player-pending-orders-table th,
+    .player-pending-orders-table td,
+    .gm-salary-table th,
+    .gm-salary-table td
+  ) {
+    padding: 10px 12px !important;
+  }
+
+  html:lang(th) .view-graph-btn {
+    padding: 5px 8px !important;
+    font-size: 0.7rem !important;
+  }
+}
